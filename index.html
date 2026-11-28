@@ -1065,7 +1065,7 @@
       document.getElementById('detail-desc').textContent = item.desc;
 
       const totalIndented = indents.reduce((s, r) => s + (Number(r.qty) || 0), 0);
-      const totalGrn = grns.reduce((s, r) => s + (Number(r.recdQty ?? r.qty) || 0), 0);
+      const totalGrn = grns.reduce((s, r) => s + (Number(r.qty) || 0), 0);
       const totalIssued = issues.reduce((s, r) => s + (Number(r.qty) || 0), 0);
       const totalStock = stocks.length
         ? stocks.reduce((s, r) => s + (Number(r.closing) || 0), 0)

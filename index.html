@@ -1422,17 +1422,30 @@
     function parseDateTs(str) {
       const s = String(str || '').trim();
       if (!s) return 0;
-      const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      const mIso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
       if (mIso) {
         const dt = new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3])).getTime();
         return Number.isFinite(dt) ? dt : 0;
       }
-      const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
-      if (!m) return 0;
-      let d = Number(m[1]), mo = Number(m[2]) - 1, y = Number(m[3]);
-      if (y < 100) y += 2000;
-      const dt = new Date(y, mo, d).getTime();
-      return Number.isFinite(dt) ? dt : 0;
+      const m = s.match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{2,4})(?:\b|$)/);
+      if (m) {
+        let d = Number(m[1]), mo = Number(m[2]) - 1, y = Number(m[3]);
+        if (y < 100) y += 2000;
+        const dt = new Date(y, mo, d).getTime();
+        return Number.isFinite(dt) ? dt : 0;
+      }
+      const mTxt = s.match(/^(\d{1,2})\s*[-/. ]\s*([A-Za-z]{3,9})\s*[-/. ]\s*(\d{2,4})/);
+      if (mTxt) {
+        const monNames = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+        const mo = monNames.indexOf(mTxt[2].slice(0, 3).toUpperCase());
+        if (mo !== -1) {
+          let y = Number(mTxt[3]);
+          if (y < 100) y += 2000;
+          const dt = new Date(y, mo, Number(mTxt[1])).getTime();
+          return Number.isFinite(dt) ? dt : 0;
+        }
+      }
+      return 0;
     }
 
     function getSheetRepeatCounts(rows) {
@@ -2365,34 +2378,41 @@
     }
 
     function buildGrnRateIndex() {
-      // Map itemCode -> sorted list of { ts, rate } (most recent first)
+      // Map itemCode -> sorted list of { ts, idx, rate } (most recent first)
       const map = new Map();
-      for (const g of DB.grns) {
+      DB.grns.forEach((g, idx) => {
         const code = normCode(g.code);
         const rate = Number(g.rate) || 0;
-        if (!code || rate <= 0) continue;
+        if (!code || rate <= 0) return;
         if (!map.has(code)) map.set(code, []);
-        map.get(code).push({ ts: parseDateTs(g.date), rate });
-      }
+        map.get(code).push({ ts: parseDateTs(g.date), idx, rate });
+      });
       for (const arr of map.values()) {
-        arr.sort((a, b) => b.ts - a.ts);
+        arr.sort((a, b) => (b.ts - a.ts) || (b.idx - a.idx));
       }
       return map;
     }
 
-    function lookupUnitRate(code, issueTs, rateIndex, overrides) {
+    // strictBefore = true: takes the last GRN rate strictly BEFORE targetTs (used for Opening < 1st of month & Issued < issueDate)
+    function lookupUnitRate(code, targetTs, rateIndex, overrides, strictBefore = true) {
       const k = normCode(code);
       if (overrides && overrides.rateOverrides && overrides.rateOverrides[k] !== undefined) {
         return Number(overrides.rateOverrides[k]) || 0;
       }
       const list = rateIndex.get(k);
       if (!list || !list.length) return 0;
-      // Prefer latest GRN rate on or before issue date; fallback to latest available GRN rate
-      if (issueTs) {
-        const onOrBefore = list.find(x => x.ts > 0 && x.ts <= issueTs);
+      if (targetTs) {
+        if (strictBefore) {
+          const before = list.find(x => x.ts > 0 && x.ts < targetTs);
+          if (before) return before.rate;
+        }
+        const onOrBefore = list.find(x => x.ts > 0 && x.ts <= targetTs);
         if (onOrBefore) return onOrBefore.rate;
+        // If no GRN exists on or before targetTs, fall back to earliest dated GRN (never a future/current month rate)
+        const dated = list.filter(x => x.ts > 0);
+        if (dated.length) return dated[dated.length - 1].rate;
       }
-      return list[0].rate;
+      return list[list.length - 1].rate;
     }
 
     function classifyIssueRow(r, rowId, overrides) {
@@ -2462,15 +2482,16 @@
       const sheets = {};
       EXCEL_SHEET_ORDER.forEach(name => { sheets[name] = []; });
 
-      // 1. Add Opening Stock rows for the 3 chemical sheets (including extra chemicals & previous month carry-forward)
-      const periodEndTs = new Date(period.year, period.monthIdx + 1, 0).getTime();
+      // 1. Add Opening Stock rows for the 3 chemical sheets (last GRN rate strictly before 1st of that month)
+      const periodStartTs = new Date(period.year, period.monthIdx, 1).getTime();
+      const periodEndTs = new Date(period.year, period.monthIdx + 1, 1).getTime(); // 1st of next month (so strictBefore = all of current month)
       Object.keys(CHEM_STOCK_TEMPLATES).forEach(sheetName => {
         const items = getChemicalsForSheet(sheetName, master);
         items.forEach(item => {
           const opKey = `${sheetName}__${item.code}`;
           const { qty } = getEffectiveOpening(master, period.year, period.monthIdx, opKey);
           if (qty > 0) {
-            const rate = lookupUnitRate(item.code, periodEndTs, rateIndex, overrides);
+            const rate = lookupUnitRate(item.code, periodStartTs, rateIndex, overrides, true);
             const rowObj = {
               rowId: `OPEN_${opKey}`,
               date: period.monthName,
@@ -2621,6 +2642,7 @@
         master,
         overrides,
         rateIndex,
+        periodStartTs,
         periodEndTs,
         sheets,
         grossTotals,
@@ -2795,7 +2817,8 @@
                     <th class="py-1.5 px-2">Description</th>
                     <th class="py-1.5 px-2 text-right">Opening Qty (${m.period.monthName})</th>
                     <th class="py-1.5 px-2 text-right">Closing Qty (${m.period.nextMonthName} Opening)</th>
-                    <th class="py-1.5 px-2 text-right">Unit Rate</th>
+                    <th class="py-1.5 px-2 text-right">Op. Rate</th>
+                    <th class="py-1.5 px-2 text-right">Cl. Rate</th>
                     <th class="py-1.5 px-2 text-right">Closing Value</th>
                     <th class="py-1.5 px-2"></th>
                   </tr>
@@ -2805,7 +2828,8 @@
                     const k = `${sheetName}__${item.code}`;
                     const effOp = getEffectiveOpening(m.master, m.period.year, m.period.monthIdx, k);
                     const clQty = Number(m.overrides.closing[k]) || 0;
-                    const rate = lookupUnitRate(item.code, m.periodEndTs, m.rateIndex, m.overrides);
+                    const opRate = lookupUnitRate(item.code, m.periodStartTs, m.rateIndex, m.overrides, true);
+                    const clRate = lookupUnitRate(item.code, m.periodEndTs, m.rateIndex, m.overrides, true);
                     return `
                       <tr>
                         <td class="py-1.5 px-2 font-mono-code text-indigo-700 whitespace-nowrap">${escapeHtml(item.code)}</td>
@@ -2819,8 +2843,9 @@
                         <td class="py-1.5 px-2 text-right">
                           <input type="number" step="any" data-chem-closing="${escapeHtml(k)}" value="${clQty}" class="w-24 text-right px-2 py-1 border border-slate-300 rounded bg-white font-mono-code" />
                         </td>
-                        <td class="py-1.5 px-2 text-right font-mono-code">${formatNum(rate)}</td>
-                        <td class="py-1.5 px-2 text-right font-mono-code font-semibold">${fmtRupee(clQty * rate)}</td>
+                        <td class="py-1.5 px-2 text-right font-mono-code text-slate-600">${formatNum(opRate)}</td>
+                        <td class="py-1.5 px-2 text-right font-mono-code">${formatNum(clRate)}</td>
+                        <td class="py-1.5 px-2 text-right font-mono-code font-semibold">${fmtRupee(clQty * clRate)}</td>
                         <td class="py-1.5 px-2 text-right">
                           ${item.isCustom ? `<button type="button" data-del-chem="${escapeHtml(item.code)}" class="text-rose-600 hover:underline text-[11px]">Remove</button>` : ''}
                         </td>

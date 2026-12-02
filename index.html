@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MASH Bio Fuels — Material Code, Indent, GRN, Issue & Stock Tracker</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -106,6 +107,9 @@
             </button>
             <button id="nav-issues-person" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
               Issue by Person
+            </button>
+            <button id="nav-costing" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Costing
             </button>
           </div>
           <span id="data-source-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
@@ -215,6 +219,55 @@
           <div class="md:col-span-1 flex md:pt-5">
             <button id="btn-reset-person" type="button" class="w-full py-2.5 px-3 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition">
               Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monthly Costing Controls Bar (Shown on Costing page) -->
+      <div id="costing-search-bar" class="hidden">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-4">
+            <label for="costing-month-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Month (Current / Previous Month)</label>
+            <select id="costing-month-select" class="w-full py-2.5 px-3 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="CURRENT">Current Month</option>
+              <option value="PREVIOUS">Previous Month</option>
+              <option disabled>──────────────</option>
+              <option value="0">January</option>
+              <option value="1">February</option>
+              <option value="2">March</option>
+              <option value="3">April</option>
+              <option value="4">May</option>
+              <option value="5">June</option>
+              <option value="6">July</option>
+              <option value="7">August</option>
+              <option value="8">September</option>
+              <option value="9">October</option>
+              <option value="10">November</option>
+              <option value="11">December</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <label for="costing-year-input" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Year</label>
+            <input id="costing-year-input" type="number" min="2024" max="2035" placeholder="e.g. 2026"
+              class="w-full py-2.5 px-3 text-sm font-mono-code bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+          </div>
+          <div class="md:col-span-2">
+            <button id="btn-costing-calc" type="button" class="w-full py-2.5 px-3 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">
+              Calculate Costing
+            </button>
+          </div>
+          <div class="md:col-span-3">
+            <button id="btn-costing-download" type="button" class="w-full py-2.5 px-3 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition flex items-center justify-center gap-1.5">
+              <span>&#11015;</span> Download Excel (.xlsx)
+            </button>
+          </div>
+        </div>
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div id="costing-period-label" class="font-medium text-slate-700"></div>
+          <div class="flex items-center gap-2">
+            <button id="btn-add-rent-modal" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-semibold transition">
+              + Add Monthly Rent / Entry
             </button>
           </div>
         </div>
@@ -395,6 +448,39 @@
       </div>
     </section>
 
+    <!-- MONTHLY COSTING PAGE (17 Sub-Tabs matching Excel Costing Workbook) -->
+    <section id="costing-view" class="hidden space-y-5">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Distillery Consumption</div>
+          <div id="ckpi-distillery" class="text-xl font-bold text-slate-900 mt-1">&#8377;0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Without GST (Net of Closing Stock)</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">BNK Powerplant Consumption</div>
+          <div id="ckpi-bnk" class="text-xl font-bold text-slate-900 mt-1">&#8377;0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Without GST (Chemical, E&amp;I, Mech, Equip)</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Grand Total Costing</div>
+          <div id="ckpi-grand" class="text-xl font-bold text-emerald-900 mt-1">&#8377;0</div>
+          <div class="text-[11px] text-emerald-700 mt-0.5">Distillery + BNK Combined</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Issue Lines Priced</div>
+          <div id="ckpi-lines" class="text-xl font-bold text-slate-900 mt-1">0</div>
+          <div id="ckpi-zero-rates" class="text-[11px] text-slate-500 mt-0.5">Rates from latest GRN</div>
+        </div>
+      </div>
+
+      <!-- 17 Sub-Tabs Container -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div id="costing-subtabs" class="px-3 pt-3 pb-0 border-b border-slate-200 bg-slate-50/80 flex items-center gap-1 overflow-x-auto table-scroll"></div>
+        <div id="costing-tab-content" class="p-4"></div>
+      </div>
+    </section>
+
     <!-- ISSUE MATERIALS BY PERSON PAGE -->
     <section id="issue-person-view" class="hidden space-y-6">
       <!-- Person Detail Banner (when a person is selected) -->
@@ -507,6 +593,49 @@
       &copy; Pratyush 2026
     </div>
   </footer>
+
+  <!-- Add Monthly Rent / Manual Costing Entry Modal -->
+  <div id="rent-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Add Monthly Rent / Manual Costing Row</h3>
+        <button id="btn-close-rent" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none">&times;</button>
+      </div>
+      <form id="rent-form" class="p-5 space-y-3 text-xs">
+        <div>
+          <label for="rent-sheet" class="block font-semibold text-slate-700 mb-1">Target Costing Sheet</label>
+          <select id="rent-sheet" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50">
+            <option value="CIVIL">CIVIL (e.g. Chain JCB, Hyva, JCB Rent)</option>
+            <option value="MECHANICAL">MECHANICAL (e.g. Hydra Crane Rent)</option>
+            <option value="BNK EQUIPMENT">BNK EQUIPMENT (e.g. Loader, JCB, Hyva Rent)</option>
+            <option value="CapEx ITEMS">CapEx ITEMS</option>
+          </select>
+        </div>
+        <div>
+          <label for="rent-desc" class="block font-semibold text-slate-700 mb-1">Description (Vehicle / Party)</label>
+          <input id="rent-desc" type="text" required placeholder="e.g. HYDRA/OD03M-7228 (WALIA CRANE SERVICE)" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="rent-qty" class="block font-semibold text-slate-700 mb-1">Qty</label>
+            <input id="rent-qty" type="number" step="any" value="1" required class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label for="rent-rate" class="block font-semibold text-slate-700 mb-1">Unit Rate (&#8377; Without GST)</label>
+            <input id="rent-rate" type="number" step="any" required placeholder="85000" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label for="rent-cc" class="block font-semibold text-slate-700 mb-1">Cost Centre</label>
+          <input id="rent-cc" type="text" value="Plant Work" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-rent" type="button" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Add Row</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Connect Live Google Sheets Modal -->
   <div id="connect-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1010,6 +1139,7 @@
 
       // 2. For 'store' user: hide Issue by Person nav, Mini Views, Direct Sheet Links, Indent<->GRN Link card, and Detail Ledger Tabs card
       document.getElementById('nav-issues-person').classList.toggle('hidden', storeOnly);
+      document.getElementById('nav-costing').classList.toggle('hidden', storeOnly);
       document.getElementById('btn-back-home').classList.toggle('hidden', storeOnly);
       document.getElementById('indent-grn-link-card').classList.toggle('hidden', storeOnly);
       document.getElementById('detail-ledger-card').classList.toggle('hidden', storeOnly);
@@ -1018,6 +1148,7 @@
       if (storeOnly) {
         document.getElementById('home-overview-view').classList.add('hidden');
         document.getElementById('issue-person-view').classList.add('hidden');
+        document.getElementById('costing-view').classList.add('hidden');
       } else if (activePage === 'materials' && !selectedItemCode) {
         document.getElementById('home-overview-view').classList.remove('hidden');
       }
@@ -1576,6 +1707,9 @@
         if (selectedPerson) selectPerson(selectedPerson);
         else renderPeopleDirectory();
       }
+      if (activePage === 'costing') {
+        renderCostingModule();
+      }
     }
 
     function buildGasUrl(baseUrl, paramsObj) {
@@ -1723,47 +1857,57 @@
 
     const navMaterialsBtn = document.getElementById('nav-materials');
     const navPersonBtn = document.getElementById('nav-issues-person');
+    const navCostingBtn = document.getElementById('nav-costing');
     const materialSearchBar = document.getElementById('material-search-bar');
     const personSearchBar = document.getElementById('person-search-bar');
+    const costingSearchBar = document.getElementById('costing-search-bar');
     const issuePersonView = document.getElementById('issue-person-view');
+    const costingView = document.getElementById('costing-view');
     const inputPerson = document.getElementById('input-person');
     const dropdownPerson = document.getElementById('dropdown-person');
     const clearPersonBtn = document.getElementById('clear-person');
     const filterPersonFy = document.getElementById('filter-person-fy');
 
     function switchPage(page) {
+      if (isStoreRole() && page !== 'materials') return;
       activePage = page;
       const isMat = page === 'materials';
-      navMaterialsBtn.className = isMat
-        ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition'
-        : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
-      navPersonBtn.className = !isMat
-        ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition'
-        : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      const isPer = page === 'issues-person';
+      const isCost = page === 'costing';
+      const activeCls = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition';
+      const idleCls = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+
+      navMaterialsBtn.className = isMat ? activeCls : idleCls;
+      navPersonBtn.className = isPer ? activeCls : idleCls;
+      navCostingBtn.className = isCost ? activeCls : idleCls;
 
       materialSearchBar.classList.toggle('hidden', !isMat);
-      personSearchBar.classList.toggle('hidden', isMat);
+      personSearchBar.classList.toggle('hidden', !isPer);
+      costingSearchBar.classList.toggle('hidden', !isCost);
 
-      if (isStoreRole() && !isMat) return;
+      document.getElementById('item-detail-view').classList.add('hidden');
+      document.getElementById('home-overview-view').classList.add('hidden');
+      issuePersonView.classList.add('hidden');
+      costingView.classList.add('hidden');
+
       if (isMat) {
-        issuePersonView.classList.add('hidden');
         if (selectedItemCode) {
           document.getElementById('item-detail-view').classList.remove('hidden');
-          document.getElementById('home-overview-view').classList.add('hidden');
         } else {
-          document.getElementById('item-detail-view').classList.add('hidden');
           document.getElementById('home-overview-view').classList.toggle('hidden', isStoreRole());
         }
-      } else {
-        document.getElementById('item-detail-view').classList.add('hidden');
-        document.getElementById('home-overview-view').classList.add('hidden');
+      } else if (isPer) {
         issuePersonView.classList.remove('hidden');
         renderPeopleDirectory();
+      } else if (isCost) {
+        costingView.classList.remove('hidden');
+        renderCostingModule();
       }
     }
 
     navMaterialsBtn.addEventListener('click', () => switchPage('materials'));
     navPersonBtn.addEventListener('click', () => switchPage('issues-person'));
+    navCostingBtn.addEventListener('click', () => switchPage('costing'));
 
     function getPeopleIndex() {
       const map = new Map();
@@ -1917,6 +2061,820 @@
     filterPersonFy.addEventListener('change', () => {
       if (selectedPerson) selectPerson(selectedPerson);
       else renderPeopleDirectory();
+    });
+
+    // =========================================================================
+    // 8C. MONTHLY COSTING ENGINE (17 SUB-TABS + EXCEL .XLSX EXPORT)
+    // =========================================================================
+    const COSTING_SHEETS = [
+      'SUMMARY',
+      'MAIN SHEET',
+      'SAFETY',
+      'MECHANICAL',
+      'E&I',
+      'HR&ADMIN',
+      'PROCESS CHEM-Naturegen Biote',
+      'PROCESS CHEM- OTHER',
+      'LABORATORY',
+      'PROCESS CONSUMBLE',
+      'CIVIL',
+      'BNK MECHANICAL',
+      'BNK E&I',
+      'BNK CHEMICAL',
+      'BNK EQUIPMENT',
+      'DEBIT ISSUE SHEET',
+      'CapEx ITEMS'
+    ];
+
+    const EXCEL_SHEET_ORDER = [
+      'MAIN SHEET',
+      'SAFETY',
+      'MECHANICAL',
+      'E&I',
+      'HR&ADMIN',
+      'PROCESS CHEM-Naturegen Biote',
+      'PROCESS CHEM- OTHER',
+      'LABORATORY',
+      'PROCESS CONSUMBLE',
+      'CIVIL',
+      'BNK MECHANICAL',
+      'BNK E&I',
+      'BNK CHEMICAL',
+      'BNK EQUIPMENT',
+      'DEBIT ISSUE SHEET',
+      'CapEx ITEMS',
+      'SUMMARY'
+    ];
+
+    const MONTH_NAMES = [
+      'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+      'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'
+    ];
+
+    const NATUREGEN_CODES = new Set([
+      'ARMPC-000-000-001',
+      'ARMPC-000-000-025',
+      'ARMPC-000-000-004',
+      'ARMPC-000-000-003',
+      'ARMPC-000-000-069'
+    ]);
+
+    const CHEM_STOCK_TEMPLATES = {
+      'PROCESS CHEM-Naturegen Biote': [
+        { code: 'ARMPC-000-000-001', desc: 'LIQUIFLOW ENZYME(FORTIVA REVOX)', uom: 'KG', tag: 'Naturegen Biotechnologies' },
+        { code: 'ARMPC-000-000-025', desc: 'SPIRIZYME ADV ULTRA T', uom: 'KG', tag: 'Naturegen Biotechnologies' },
+        { code: 'ARMPC-000-000-004', desc: 'ETHANOL RED DRY YEAST', uom: 'KG', tag: 'Naturegen Biotechnologies' },
+        { code: 'ARMPC-000-000-003', desc: 'FERMENTATION BOOSTER FE ENHANCER(ALCOZYME G PRO)', uom: 'KG', tag: 'Naturegen Biotechnologies' }
+      ],
+      'PROCESS CHEM- OTHER': [
+        { code: 'ARMPC-000-000-007', desc: 'FORMALINE', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-006', desc: 'ANTIFOAM', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-010', desc: 'CAUSTIC SODA FLAKES (100%)', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-076', desc: 'UREA', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-031', desc: 'CROTONALDEHYDE', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-018', desc: 'DAP', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-049', desc: 'ANAEROBIC SLUDGE (COWDUNG)', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-032', desc: 'DENATONIUM BENZOATE SACCHARIDE', uom: 'KG', tag: 'OTHER' }
+      ],
+      'BNK CHEMICAL': [
+        { code: 'ARMPC-000-000-011', desc: 'PAC (POLY ALLUMINIUM CHLORIDE)', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-010', desc: 'CAUSTIC SODA FLAKES (100%)', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-016', desc: 'RO ANTISCALANT( INDION 8111)', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-028', desc: 'INDION-161 (HYDRAZINE)', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-030', desc: 'MORPHOLINE INDION-1605', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-012', desc: 'POLYELECTROLYTE, ANANIC', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-020', desc: 'CITRIC ACID', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-014', desc: 'HYDROCHLORIC ACID 30-33% Industrial Grade', uom: 'KG', tag: 'OTHER' },
+        { code: 'ARMPC-000-000-037', desc: 'ACIDIC CLEANER (CIP CHEMICAL) KURITA M-280', uom: 'KG', tag: 'OTHER' }
+      ]
+    };
+
+    const CAPEX_KEYWORDS = [
+      'UPS 600VA', 'COMPUTER SET', 'CENTRIFUGE', 'BALANCING MACHINE', 'MICROSCOPE',
+      'COOLING TOWER FAN ASSEMBLY', 'FRP FAN', 'FRP PULTRUDED', 'SUBMERSIBLE SEWAGE PUMP',
+      'OFFICE CHAIR', 'FOLDING BED', 'MATTRESS', 'STEEL ALMIRAH', 'MIXER GRINDER',
+      'WALKIE TALKIE', 'INDUCTION COOKER', 'BATTERY 12V', 'CHAIN CONVEYOR BODY'
+    ];
+
+    let activeCostingSubTab = 'SUMMARY';
+    let lastCostingModel = null;
+
+    const costingMonthSelect = document.getElementById('costing-month-select');
+    const costingYearInput = document.getElementById('costing-year-input');
+    costingYearInput.value = String(new Date().getFullYear());
+
+    function getSelectedCostingPeriod() {
+      const now = new Date();
+      const sel = costingMonthSelect.value;
+      let year = Number(costingYearInput.value) || now.getFullYear();
+      let monthIdx = now.getMonth();
+      if (sel === 'CURRENT') {
+        monthIdx = now.getMonth();
+      } else if (sel === 'PREVIOUS') {
+        monthIdx = now.getMonth() - 1;
+        if (monthIdx < 0) { monthIdx = 11; year = (Number(costingYearInput.value) || now.getFullYear()) - 1; }
+      } else {
+        monthIdx = Number(sel);
+      }
+      const nextMonthIdx = (monthIdx + 1) % 12;
+      const nextYearShort = String(monthIdx === 11 ? year + 1 : year).slice(-2);
+      return {
+        monthIdx,
+        year,
+        monthName: MONTH_NAMES[monthIdx],
+        yearShort: String(year).slice(-2),
+        nextMonthName: MONTH_NAMES[nextMonthIdx],
+        nextYearShort,
+        storageKey: `mash_costing_overrides_${year}_${monthIdx}`
+      };
+    }
+
+    function loadCostingOverrides(storageKey) {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return { opening: {}, closing: {}, rents: [], rateOverrides: {}, sheetOverrides: {} };
+    }
+
+    function saveCostingOverrides(storageKey, obj) {
+      try { localStorage.setItem(storageKey, JSON.stringify(obj)); } catch {}
+    }
+
+    function buildGrnRateIndex() {
+      // Map itemCode -> sorted list of { ts, rate } (most recent first)
+      const map = new Map();
+      for (const g of DB.grns) {
+        const code = normCode(g.code);
+        const rate = Number(g.rate) || 0;
+        if (!code || rate <= 0) continue;
+        if (!map.has(code)) map.set(code, []);
+        map.get(code).push({ ts: parseDateTs(g.date), rate });
+      }
+      for (const arr of map.values()) {
+        arr.sort((a, b) => b.ts - a.ts);
+      }
+      return map;
+    }
+
+    function lookupUnitRate(code, issueTs, rateIndex, overrides) {
+      const k = normCode(code);
+      if (overrides && overrides.rateOverrides && overrides.rateOverrides[k] !== undefined) {
+        return Number(overrides.rateOverrides[k]) || 0;
+      }
+      const list = rateIndex.get(k);
+      if (!list || !list.length) return 0;
+      // Prefer latest GRN rate on or before issue date; fallback to latest available GRN rate
+      if (issueTs) {
+        const onOrBefore = list.find(x => x.ts > 0 && x.ts <= issueTs);
+        if (onOrBefore) return onOrBefore.rate;
+      }
+      return list[0].rate;
+    }
+
+    function classifyIssueRow(r, rowId, overrides) {
+      if (overrides && overrides.sheetOverrides && overrides.sheetOverrides[rowId]) {
+        return overrides.sheetOverrides[rowId];
+      }
+      const code = normCode(r.code);
+      const desc = String(r.desc || '').toUpperCase();
+      const dept = String(r.dept || '').trim().toUpperCase();
+      const cc = String(r.costCentre || '').trim().toUpperCase();
+      const iss = String(r.issuedTo || '').trim().toUpperCase();
+      const rem = String(r.remark || '').trim().toUpperCase();
+
+      // 1. Debit Issue Sheet
+      if (iss.includes('DEBIT') || cc.includes('DEBIT') || rem.includes('DEBIT')) {
+        return 'DEBIT ISSUE SHEET';
+      }
+      // 2. CapEx Items
+      if (CAPEX_KEYWORDS.some(kw => desc.includes(kw))) {
+        return 'CapEx ITEMS';
+      }
+      // 3. BNK Equipment (Diesel/Rent for Mai Logistic Loader & Bikash Dalbehera JCB)
+      if (iss.includes('MAI LOGISTIC') || iss.includes('BIKASH DALBEHERA') || cc.includes('OD23E-3459') || cc.includes('OD31M-2838')) {
+        return 'BNK EQUIPMENT';
+      }
+      // 4. BNK Power Solution sub-sheets
+      if (iss.includes('BNK')) {
+        if (dept.includes('PROCESS') || cc.includes('WTP') && (code.startsWith('ARMPC-') || code.startsWith('LAB-CHEM'))) {
+          return 'BNK CHEMICAL';
+        }
+        if (dept.includes('ELEC') || dept.includes('INST') || dept === 'E&I') {
+          return 'BNK E&I';
+        }
+        return 'BNK MECHANICAL';
+      }
+      // 5. Department-based Distillery Sheets
+      if (dept.includes('SAFETY') || dept.includes('FIRE')) return 'SAFETY';
+      if (dept.includes('CIVIL')) return 'CIVIL';
+      if (dept.includes('HR') || dept.includes('ADMIN')) return 'HR&ADMIN';
+      if (dept.includes('ELEC') || dept.includes('INST') || dept === 'IT' || dept === 'E&I') return 'E&I';
+      if (dept.includes('PROCESS')) {
+        if (NATUREGEN_CODES.has(code)) return 'PROCESS CHEM-Naturegen Biote';
+        if (cc === 'LAB' || cc.includes('LABORATORY')) return 'LABORATORY';
+        if (code.startsWith('ARMPC-') && code !== 'ARMPC-000-000-063') return 'PROCESS CHEM- OTHER';
+        return 'PROCESS CONSUMBLE';
+      }
+      return 'MECHANICAL';
+    }
+
+    function parseMonthYear(dateStr) {
+      const s = String(dateStr || '').trim();
+      const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (mIso) return { y: Number(mIso[1]), m: Number(mIso[2]) - 1 };
+      const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+      if (!m) return null;
+      let y = Number(m[3]);
+      if (y < 100) y += 2000;
+      return { y, m: Number(m[2]) - 1 };
+    }
+
+    function computeCostingModel() {
+      const period = getSelectedCostingPeriod();
+      const overrides = loadCostingOverrides(period.storageKey);
+      const rateIndex = buildGrnRateIndex();
+
+      const sheets = {};
+      EXCEL_SHEET_ORDER.forEach(name => { sheets[name] = []; });
+
+      // 1. Add Opening Stock rows for the 3 chemical sheets (and MAIN SHEET)
+      const periodEndTs = new Date(period.year, period.monthIdx + 1, 0).getTime();
+      Object.entries(CHEM_STOCK_TEMPLATES).forEach(([sheetName, items]) => {
+        items.forEach(item => {
+          const opKey = `${sheetName}__${item.code}`;
+          const qty = Number(overrides.opening[opKey]) || 0;
+          if (qty > 0) {
+            const rate = lookupUnitRate(item.code, periodEndTs, rateIndex, overrides);
+            const rowObj = {
+              rowId: `OPEN_${opKey}`,
+              date: period.monthName,
+              mirNo: 'OPENING',
+              code: item.code,
+              desc: item.desc,
+              uom: item.uom,
+              qty,
+              dept: 'PROCESS',
+              costCentre: '',
+              issuedTo: '',
+              recBy: '',
+              rate,
+              total: qty * rate,
+              targetSheet: sheetName,
+              isOpening: true
+            };
+            sheets[sheetName].push(rowObj);
+            sheets['MAIN SHEET'].push(rowObj);
+          }
+        });
+      });
+
+      // 2. Filter DB.issues for selected (Month, Year)
+      let pricedCount = 0;
+      let zeroRateCount = 0;
+      const monthIssues = DB.issues
+        .filter(r => {
+          const pm = parseMonthYear(r.date);
+          return pm && pm.y === period.year && pm.m === period.monthIdx;
+        })
+        .sort((a, b) => parseDateTs(a.date) - parseDateTs(b.date));
+
+      monthIssues.forEach((r, idx) => {
+        const rowId = `ISS_${r.mirNo || idx}_${normCode(r.code)}_${idx}`;
+        const ts = parseDateTs(r.date);
+        const rate = lookupUnitRate(r.code, ts, rateIndex, overrides);
+        const qty = Number(r.qty) || 0;
+        const total = qty * rate;
+        const targetSheet = classifyIssueRow(r, rowId, overrides);
+        pricedCount++;
+        if (rate === 0) zeroRateCount++;
+
+        const rowObj = {
+          rowId,
+          date: r.date,
+          mirNo: r.mirNo,
+          code: r.code,
+          desc: r.desc,
+          uom: r.uom,
+          qty,
+          dept: r.dept,
+          costCentre: r.costCentre,
+          issuedTo: r.issuedTo,
+          recBy: r.recBy,
+          rate,
+          total,
+          targetSheet
+        };
+        sheets['MAIN SHEET'].push(rowObj);
+        if (sheets[targetSheet]) sheets[targetSheet].push(rowObj);
+      });
+
+      // 3. Add Monthly Rent / Manual entries
+      (overrides.rents || []).forEach((rent, idx) => {
+        const qty = Number(rent.qty) || 1;
+        const rate = Number(rent.rate) || 0;
+        const rowObj = {
+          rowId: `RENT_${idx}`,
+          date: period.monthName,
+          mirNo: String(period.year),
+          code: 'RENT',
+          desc: rent.desc,
+          uom: 'SET',
+          qty,
+          dept: rent.sheet === 'CIVIL' ? 'CIVIL' : 'Mechanical',
+          costCentre: rent.cc || 'Plant Work',
+          issuedTo: rent.sheet === 'BNK EQUIPMENT' ? 'BNK Power Solution' : '',
+          recBy: '',
+          rate,
+          total: qty * rate,
+          targetSheet: rent.sheet,
+          isRent: true,
+          rentIdx: idx
+        };
+        if (sheets[rent.sheet]) sheets[rent.sheet].push(rowObj);
+      });
+
+      // 4. Compute Sheet Totals & Chemical Closing Stock (Next Month Opening)
+      const grossTotals = {};
+      const closingTotals = {};
+      const netTotals = {};
+
+      EXCEL_SHEET_ORDER.forEach(name => {
+        if (name === 'SUMMARY') return;
+        grossTotals[name] = sheets[name].reduce((s, r) => s + (Number(r.total) || 0), 0);
+        closingTotals[name] = 0;
+        if (CHEM_STOCK_TEMPLATES[name]) {
+          CHEM_STOCK_TEMPLATES[name].forEach(item => {
+            const clKey = `${name}__${item.code}`;
+            const clQty = Number(overrides.closing[clKey]) || 0;
+            const rate = lookupUnitRate(item.code, periodEndTs, rateIndex, overrides);
+            closingTotals[name] += clQty * rate;
+          });
+        }
+        netTotals[name] = grossTotals[name] - closingTotals[name];
+      });
+
+      const distillerySheets = [
+        { sr: 1, label: 'CIVIL', sheet: 'CIVIL' },
+        { sr: 2, label: 'HR/ADMIN', sheet: 'HR&ADMIN' },
+        { sr: 3, label: 'MECHANICAL , TOOLS & TACKLE', sheet: 'MECHANICAL' },
+        { sr: 4, label: 'PROCESS CONSUMABLE', sheet: 'PROCESS CONSUMBLE' },
+        { sr: 6, label: 'ELECTRICAL/ INSTRUMENT', sheet: 'E&I' },
+        { sr: 7, label: 'PROCESS CHEM-NATUREGEN BIOTECH.', sheet: 'PROCESS CHEM-Naturegen Biote', hasStock: true },
+        { sr: 8, label: 'FIRE & SAFETY', sheet: 'SAFETY' },
+        { sr: 9, label: 'PROCESS CHEM-OTHER', sheet: 'PROCESS CHEM- OTHER', hasStock: true },
+        { sr: 10, label: 'DEBIT ISSUE ITEMS', sheet: 'DEBIT ISSUE SHEET' },
+        { sr: 11, label: 'CapEx ITEMS', sheet: 'CapEx ITEMS' },
+        { sr: 12, label: 'LAB QC/PROCESS', sheet: 'LABORATORY' }
+      ];
+
+      const bnkSheets = [
+        { sr: 1, label: 'BNK CHEMICAL', sheet: 'BNK CHEMICAL', hasStock: true },
+        { sr: 2, label: 'BNK ELECTRICAL/ INSTRUMENT', sheet: 'BNK E&I' },
+        { sr: 3, label: 'BNK MECHANICAL', sheet: 'BNK MECHANICAL' },
+        { sr: 4, label: 'BNK EQUIPMENT', sheet: 'BNK EQUIPMENT' },
+        { sr: 5, label: 'BNK MISCELLANEOUS', sheet: null }
+      ];
+
+      const distilleryTotal = distillerySheets.reduce((s, d) => s + (d.hasStock ? netTotals[d.sheet] : grossTotals[d.sheet]), 0);
+      const bnkTotal = bnkSheets.reduce((s, d) => s + (d.sheet ? (d.hasStock ? netTotals[d.sheet] : grossTotals[d.sheet]) : 0), 0);
+      const grandTotal = distilleryTotal + bnkTotal;
+
+      return {
+        period,
+        overrides,
+        rateIndex,
+        periodEndTs,
+        sheets,
+        grossTotals,
+        closingTotals,
+        netTotals,
+        distillerySheets,
+        bnkSheets,
+        distilleryTotal,
+        bnkTotal,
+        grandTotal,
+        pricedCount,
+        zeroRateCount
+      };
+    }
+
+    function fmtRupee(n) {
+      const val = Number(n) || 0;
+      return '&#8377;' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderCostingModule() {
+      lastCostingModel = computeCostingModel();
+      const m = lastCostingModel;
+
+      document.getElementById('costing-period-label').textContent =
+        `Showing Store Consumption Costing for ${m.period.monthName} ${m.period.year} (Without GST)`;
+      document.getElementById('ckpi-distillery').innerHTML = fmtRupee(m.distilleryTotal);
+      document.getElementById('ckpi-bnk').innerHTML = fmtRupee(m.bnkTotal);
+      document.getElementById('ckpi-grand').innerHTML = fmtRupee(m.grandTotal);
+      document.getElementById('ckpi-lines').textContent = m.pricedCount.toLocaleString('en-IN');
+      document.getElementById('ckpi-zero-rates').textContent = m.zeroRateCount > 0
+        ? `${m.zeroRateCount} item(s) missing GRN rate (editable)`
+        : 'All items priced from latest GRN';
+
+      // Render 17 Sub-Tabs
+      const tabsEl = document.getElementById('costing-subtabs');
+      tabsEl.innerHTML = COSTING_SHEETS.map(name => {
+        const isActive = name === activeCostingSubTab;
+        const count = name === 'SUMMARY' ? '' : ` (${m.sheets[name].length})`;
+        return `
+          <button type="button" data-costing-tab="${escapeHtml(name)}"
+            class="shrink-0 px-3 py-2 text-[11px] font-semibold rounded-t-lg border-b-2 transition ${isActive ? 'border-indigo-600 text-indigo-700 bg-white' : 'border-transparent text-slate-600 hover:text-slate-900'}">
+            ${escapeHtml(name)}${count}
+          </button>
+        `;
+      }).join('');
+
+      tabsEl.querySelectorAll('[data-costing-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCostingSubTab = btn.getAttribute('data-costing-tab');
+          renderCostingModule();
+        });
+      });
+
+      const contentEl = document.getElementById('costing-tab-content');
+      if (activeCostingSubTab === 'SUMMARY') {
+        contentEl.innerHTML = renderCostingSummaryHtml(m);
+        contentEl.querySelectorAll('[data-open-sheet]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeCostingSubTab = btn.getAttribute('data-open-sheet');
+            renderCostingModule();
+          });
+        });
+      } else {
+        contentEl.innerHTML = renderCostingSheetHtml(m, activeCostingSubTab);
+        bindCostingSheetInteractions(contentEl, m, activeCostingSubTab);
+      }
+    }
+
+    function renderCostingSummaryHtml(m) {
+      const renderRows = (list) => list.map(d => {
+        const amt = d.sheet ? m.grossTotals[d.sheet] : 0;
+        const cl = d.sheet && d.hasStock ? m.closingTotals[d.sheet] : null;
+        const net = d.sheet && d.hasStock ? m.netTotals[d.sheet] : null;
+        const labelHtml = d.sheet
+          ? `<button type="button" data-open-sheet="${escapeHtml(d.sheet)}" class="text-indigo-700 hover:underline font-semibold text-left">${escapeHtml(d.label)}</button>`
+          : `<span class="font-medium text-slate-600">${escapeHtml(d.label)}</span>`;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-mono-code text-slate-500">${d.sr}</td>
+            <td class="py-2 px-3">${labelHtml}</td>
+            <td class="py-2 px-3 text-right font-mono-code font-semibold">${fmtRupee(amt)}</td>
+            <td class="py-2 px-3 text-right font-mono-code text-slate-600">${cl !== null ? fmtRupee(cl) : '-'}</td>
+            <td class="py-2 px-3 text-right font-mono-code font-bold text-emerald-800">${net !== null ? fmtRupee(net) : fmtRupee(amt)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-6">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 mb-2">DISTILLERY ${m.period.monthName} - ${m.period.year} STORE CONSUMPTION (Without GST)</h3>
+            <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th class="py-2.5 px-3 font-semibold w-14">SR NO</th>
+                    <th class="py-2.5 px-3 font-semibold">DEPARTMENT</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">AMOUNT</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">${m.period.nextMonthName}-${m.period.nextYearShort} OPENING STOCK</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">ACTUAL CONSUMPTION (${m.period.monthName}-${m.period.yearShort})</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${renderRows(m.distillerySheets)}
+                  <tr class="bg-indigo-50/70 font-bold text-indigo-900">
+                    <td class="py-2.5 px-3" colspan="4">DISTILLERY TOTAL (Without GST)</td>
+                    <td class="py-2.5 px-3 text-right font-mono-code">${fmtRupee(m.distilleryTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 mb-2">BNK ${m.period.monthName} - ${m.period.year} STORE CONSUMPTION (Without GST)</h3>
+            <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th class="py-2.5 px-3 font-semibold w-14">SR NO</th>
+                    <th class="py-2.5 px-3 font-semibold">DEPARTMENT</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">AMOUNT</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">${m.period.nextMonthName}-${m.period.nextYearShort} OPENING STOCK</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">ACTUAL CONSUMPTION (${m.period.monthName}-${m.period.yearShort})</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${renderRows(m.bnkSheets)}
+                  <tr class="bg-amber-50/70 font-bold text-amber-900">
+                    <td class="py-2.5 px-3" colspan="4">BNK TOTAL (Without GST)</td>
+                    <td class="py-2.5 px-3 text-right font-mono-code">${fmtRupee(m.bnkTotal)}</td>
+                  </tr>
+                  <tr class="bg-emerald-100/70 font-bold text-emerald-950 text-sm">
+                    <td class="py-3 px-3" colspan="4">GRAND TOTAL (DISTILLERY + BNK)</td>
+                    <td class="py-3 px-3 text-right font-mono-code">${fmtRupee(m.grandTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCostingSheetHtml(m, sheetName) {
+      const rows = m.sheets[sheetName] || [];
+      const gross = m.grossTotals[sheetName] || 0;
+      const closing = m.closingTotals[sheetName] || 0;
+      const net = m.netTotals[sheetName] || 0;
+      const chemTemplate = CHEM_STOCK_TEMPLATES[sheetName];
+
+      let chemEditorHtml = '';
+      if (chemTemplate) {
+        chemEditorHtml = `
+          <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-800">Plant Side Opening &amp; Closing Stock (${escapeHtml(sheetName)})</div>
+              <div class="text-[11px] text-slate-500">Opening adds to consumption; Closing (${m.period.nextMonthName} Opening) deducts from consumption.</div>
+            </div>
+            <div class="overflow-x-auto table-scroll">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="text-slate-500 border-b border-slate-200">
+                    <th class="py-1.5 px-2">Item Code</th>
+                    <th class="py-1.5 px-2">Description</th>
+                    <th class="py-1.5 px-2 text-right">Opening Qty</th>
+                    <th class="py-1.5 px-2 text-right">Closing Qty (${m.period.nextMonthName})</th>
+                    <th class="py-1.5 px-2 text-right">Unit Rate</th>
+                    <th class="py-1.5 px-2 text-right">Closing Value</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/70">
+                  ${chemTemplate.map(item => {
+                    const k = `${sheetName}__${item.code}`;
+                    const opQty = Number(m.overrides.opening[k]) || 0;
+                    const clQty = Number(m.overrides.closing[k]) || 0;
+                    const rate = lookupUnitRate(item.code, m.periodEndTs, m.rateIndex, m.overrides);
+                    return `
+                      <tr>
+                        <td class="py-1.5 px-2 font-mono-code text-indigo-700">${escapeHtml(item.code)}</td>
+                        <td class="py-1.5 px-2">${escapeHtml(item.desc)}</td>
+                        <td class="py-1.5 px-2 text-right">
+                          <input type="number" step="any" data-chem-opening="${escapeHtml(k)}" value="${opQty}" class="w-24 text-right px-2 py-1 border border-slate-300 rounded bg-white font-mono-code" />
+                        </td>
+                        <td class="py-1.5 px-2 text-right">
+                          <input type="number" step="any" data-chem-closing="${escapeHtml(k)}" value="${clQty}" class="w-24 text-right px-2 py-1 border border-slate-300 rounded bg-white font-mono-code" />
+                        </td>
+                        <td class="py-1.5 px-2 text-right font-mono-code">${formatNum(rate)}</td>
+                        <td class="py-1.5 px-2 text-right font-mono-code font-semibold">${fmtRupee(clQty * rate)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-4 pt-1 text-xs">
+              <span>Gross Issued + Opening: <strong class="font-mono-code">${fmtRupee(gross)}</strong></span>
+              <span>Less Closing Stock: <strong class="font-mono-code text-amber-800">${fmtRupee(closing)}</strong></span>
+              <span>Actual Consumption: <strong class="font-mono-code text-emerald-800">${fmtRupee(net)}</strong></span>
+            </div>
+          </div>
+        `;
+      }
+
+      const tableRowsHtml = rows.length ? rows.map((r, i) => `
+        <tr class="hover:bg-slate-50 ${r.rate === 0 ? 'bg-amber-50/40' : ''}">
+          <td class="py-2 px-2.5 font-mono-code text-slate-400">${i + 1}</td>
+          <td class="py-2 px-2.5 whitespace-nowrap">${escapeHtml(r.date)}</td>
+          <td class="py-2 px-2.5 font-mono-code font-semibold">${escapeHtml(r.mirNo)}</td>
+          <td class="py-2 px-2.5 font-mono-code text-indigo-700 whitespace-nowrap">${escapeHtml(r.code)}</td>
+          <td class="py-2 px-2.5">${escapeHtml(r.desc)}</td>
+          <td class="py-2 px-2.5">${escapeHtml(r.uom)}</td>
+          <td class="py-2 px-2.5 text-right font-semibold">${formatNum(r.qty)}</td>
+          <td class="py-2 px-2.5">${escapeHtml(r.dept || '-')}</td>
+          <td class="py-2 px-2.5">${escapeHtml(r.costCentre || '-')}</td>
+          <td class="py-2 px-2.5">${escapeHtml(r.issuedTo || '-')}</td>
+          <td class="py-2 px-2.5 text-right">
+            <input type="number" step="any" data-rate-code="${escapeHtml(normCode(r.code))}" value="${r.rate}"
+              class="w-24 text-right px-1.5 py-0.5 border border-slate-200 hover:border-indigo-400 rounded font-mono-code text-xs bg-white" title="Edit unit rate (Without GST)" />
+          </td>
+          <td class="py-2 px-2.5 text-right font-mono-code font-semibold">${fmtRupee(r.total)}</td>
+          <td class="py-2 px-2.5 text-right">
+            ${r.isRent ? `<button type="button" data-del-rent="${r.rentIdx}" class="text-rose-600 hover:underline text-[11px]">Remove</button>` : ''}
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="13" class="py-8 text-center text-slate-400">No entries for ${escapeHtml(sheetName)} in ${m.period.monthName} ${m.period.year}.</td></tr>`;
+
+      return `
+        ${chemEditorHtml}
+        <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-2 px-2.5 font-semibold">SL</th>
+                <th class="py-2 px-2.5 font-semibold">DATE</th>
+                <th class="py-2 px-2.5 font-semibold">MIR NO</th>
+                <th class="py-2 px-2.5 font-semibold">ITEM CODE</th>
+                <th class="py-2 px-2.5 font-semibold">ITEM DESCRIPTION</th>
+                <th class="py-2 px-2.5 font-semibold">UOM</th>
+                <th class="py-2 px-2.5 font-semibold text-right">QTY</th>
+                <th class="py-2 px-2.5 font-semibold">DEPT</th>
+                <th class="py-2 px-2.5 font-semibold">COST CENTRE</th>
+                <th class="py-2 px-2.5 font-semibold">ISSUED TO</th>
+                <th class="py-2 px-2.5 font-semibold text-right">UNIT RATE</th>
+                <th class="py-2 px-2.5 font-semibold text-right">TOTAL</th>
+                <th class="py-2 px-2.5"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${tableRowsHtml}
+              <tr class="bg-slate-100 font-bold text-slate-900">
+                <td colspan="11" class="py-2.5 px-3 text-right">TOTAL (${escapeHtml(sheetName)})</td>
+                <td class="py-2.5 px-2.5 text-right font-mono-code">${fmtRupee(gross)}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function bindCostingSheetInteractions(container, m, sheetName) {
+      container.querySelectorAll('[data-chem-opening]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const k = inp.getAttribute('data-chem-opening');
+          m.overrides.opening[k] = Number(inp.value) || 0;
+          saveCostingOverrides(m.period.storageKey, m.overrides);
+          renderCostingModule();
+        });
+      });
+      container.querySelectorAll('[data-chem-closing]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const k = inp.getAttribute('data-chem-closing');
+          m.overrides.closing[k] = Number(inp.value) || 0;
+          saveCostingOverrides(m.period.storageKey, m.overrides);
+          renderCostingModule();
+        });
+      });
+      container.querySelectorAll('[data-rate-code]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const code = inp.getAttribute('data-rate-code');
+          if (!code || code === 'RENT') return;
+          m.overrides.rateOverrides[code] = Number(inp.value) || 0;
+          saveCostingOverrides(m.period.storageKey, m.overrides);
+          renderCostingModule();
+        });
+      });
+      container.querySelectorAll('[data-del-rent]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-del-rent'));
+          m.overrides.rents.splice(idx, 1);
+          saveCostingOverrides(m.period.storageKey, m.overrides);
+          renderCostingModule();
+        });
+      });
+    }
+
+    function exportCostingWorkbookXlsx() {
+      if (typeof XLSX === 'undefined') return;
+      const m = lastCostingModel || computeCostingModel();
+      const wb = XLSX.utils.book_new();
+      const totalRowRef = {};
+      const closingTotalRowRef = {};
+
+      const headerRow = ['SL NO', 'DATE', 'MIR NO', 'ITEM CODE', 'ITEM DESCRIPTION', 'UOM', 'QTY', 'NAME OF DEPT.', 'COST CENTRE', 'ISSUED TO', 'RECOMMENDED BY', 'UNIT RATE', 'TOTAL'];
+
+      EXCEL_SHEET_ORDER.forEach(sheetName => {
+        if (sheetName === 'SUMMARY') return;
+        const rows = m.sheets[sheetName] || [];
+        const aoa = [headerRow];
+        rows.forEach((r, idx) => {
+          const excelRow = idx + 2;
+          aoa.push([
+            idx + 1, r.date, r.mirNo, r.code, r.desc, r.uom,
+            Number(r.qty) || 0, r.dept || '', r.costCentre || '', r.issuedTo || '', r.recBy || '',
+            Number(r.rate) || 0,
+            { f: `G${excelRow}*L${excelRow}` }
+          ]);
+        });
+        const totExcelRow = rows.length + 2;
+        totalRowRef[sheetName] = totExcelRow;
+        aoa.push(['', '', '', '', '', '', '', '', '', '', '', 'TOTAL', rows.length ? { f: `SUM(M2:M${totExcelRow - 1})` } : 0]);
+
+        // Append Closing Stock (Next Month Opening) table on the 3 chemical sheets
+        if (CHEM_STOCK_TEMPLATES[sheetName]) {
+          aoa.push([]);
+          aoa.push(['', '', 'CATEGORY', 'ITEM CODE', 'DESCRIPTION', 'UOM', `${m.period.nextMonthName} OPENING QTY`, 'UNIT RATE', 'AMOUNT']);
+          const startClRow = aoa.length + 1;
+          CHEM_STOCK_TEMPLATES[sheetName].forEach(item => {
+            const k = `${sheetName}__${item.code}`;
+            const clQty = Number(m.overrides.closing[k]) || 0;
+            const rate = lookupUnitRate(item.code, m.periodEndTs, m.rateIndex, m.overrides);
+            const rNum = aoa.length + 1;
+            aoa.push(['', '', item.tag, item.code, item.desc, item.uom, clQty, rate, { f: `G${rNum}*H${rNum}` }]);
+          });
+          const clTotRow = aoa.length + 1;
+          closingTotalRowRef[sheetName] = clTotRow;
+          aoa.push(['', '', '', '', '', '', '', 'TOTAL', { f: `SUM(I${startClRow}:I${clTotRow - 1})` }, 'ACTUAL CONSUMPTION AMOUNT', { f: `M${totExcelRow}-I${clTotRow}` }]);
+        }
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [
+          { wch: 7 }, { wch: 12 }, { wch: 10 }, { wch: 20 }, { wch: 42 }, { wch: 7 },
+          { wch: 10 }, { wch: 15 }, { wch: 24 }, { wch: 24 }, { wch: 18 }, { wch: 12 }, { wch: 15 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+      });
+
+      // Build SUMMARY sheet with live cross-sheet Excel formulas
+      const qRef = (name, cell) => `'${name}'!${cell}`;
+      const sumAoa = [
+        [],
+        [],
+        ['', '', 'SUMMARY', '', '', `${m.period.nextMonthName}-${m.period.nextYearShort} OPENING STOCK`, `ACTUAL CONSUMPTION IN MONTH OF ${m.period.monthName}-${m.period.yearShort}`],
+        ['', '', `DISTILLERY ${m.period.monthName} - ${m.period.year} STORE CONSUMPTION`],
+        ['', '', 'SR NO', 'DEPARTMENT', 'AMOUNT']
+      ];
+
+      m.distillerySheets.forEach((d, idx) => {
+        const rNum = 6 + idx;
+        const amtF = { f: qRef(d.sheet, `M${totalRowRef[d.sheet]}`) };
+        if (d.hasStock) {
+          const clF = { f: qRef(d.sheet, `I${closingTotalRowRef[d.sheet]}`) };
+          sumAoa.push(['', '', d.sr, d.label, amtF, clF, { f: `E${rNum}-F${rNum}` }]);
+        } else {
+          sumAoa.push(['', '', d.sr, d.label, amtF]);
+        }
+      });
+
+      sumAoa.push([]);
+      sumAoa.push(['', '', 'Without GST AMOUNT']);
+      sumAoa.push(['', '', 'TOTAL', '', { f: 'E6+E7+E8+E9+E10+G11+E12+G13+E14+E15+E16' }]);
+      sumAoa.push([]);
+      sumAoa.push([]);
+      sumAoa.push(['', '', 'SUMMARY', '', '', `${m.period.nextMonthName}-${m.period.nextYearShort} OPENING STOCK`, `ACTUAL CONSUMPTION IN MONTH OF ${m.period.monthName}-${m.period.yearShort}`]);
+      sumAoa.push(['', '', `BNK ${m.period.monthName} - ${m.period.year} STORE CONSUMPTION`]);
+      sumAoa.push(['', '', 'SR NO', 'DEPARTMENT', 'AMOUNT']);
+
+      m.bnkSheets.forEach((d, idx) => {
+        const rNum = 25 + idx;
+        if (!d.sheet) {
+          sumAoa.push(['', '', d.sr, d.label, 0]);
+        } else if (d.hasStock) {
+          sumAoa.push(['', '', d.sr, d.label, { f: qRef(d.sheet, `M${totalRowRef[d.sheet]}`) }, { f: qRef(d.sheet, `I${closingTotalRowRef[d.sheet]}`) }, { f: `E${rNum}-F${rNum}` }]);
+        } else {
+          sumAoa.push(['', '', d.sr, d.label, { f: qRef(d.sheet, `M${totalRowRef[d.sheet]}`) }]);
+        }
+      });
+
+      sumAoa.push([]);
+      sumAoa.push(['', '', 'Without GST AMOUNT']);
+      sumAoa.push(['', '', 'TOTAL', '', { f: 'G25+E26+E27+E28+E29' }]);
+      sumAoa.push([]);
+      sumAoa.push([]);
+      sumAoa.push(['', '', 'GRAND TOTAL', '', { f: 'E19+E32' }]);
+
+      const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+      wsSum['!cols'] = [{ wch: 4 }, { wch: 4 }, { wch: 12 }, { wch: 36 }, { wch: 18 }, { wch: 24 }, { wch: 28 }];
+      XLSX.utils.book_append_sheet(wb, wsSum, 'SUMMARY');
+
+      XLSX.writeFile(wb, `FINAL COSTING SHEET ${m.period.monthName}-${m.period.year}.xlsx`);
+    }
+
+    document.getElementById('btn-costing-calc').addEventListener('click', renderCostingModule);
+    costingMonthSelect.addEventListener('change', renderCostingModule);
+    costingYearInput.addEventListener('change', renderCostingModule);
+    document.getElementById('btn-costing-download').addEventListener('click', exportCostingWorkbookXlsx);
+
+    // Rent Modal Handlers
+    const rentModal = document.getElementById('rent-modal');
+    document.getElementById('btn-add-rent-modal').addEventListener('click', () => rentModal.classList.remove('hidden'));
+    [document.getElementById('btn-close-rent'), document.getElementById('btn-cancel-rent')].forEach(b => {
+      b.addEventListener('click', () => rentModal.classList.add('hidden'));
+    });
+    document.getElementById('rent-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const period = getSelectedCostingPeriod();
+      const overrides = loadCostingOverrides(period.storageKey);
+      overrides.rents.push({
+        sheet: document.getElementById('rent-sheet').value,
+        desc: document.getElementById('rent-desc').value.trim(),
+        qty: Number(document.getElementById('rent-qty').value) || 1,
+        rate: Number(document.getElementById('rent-rate').value) || 0,
+        cc: document.getElementById('rent-cc').value.trim() || 'Plant Work'
+      });
+      saveCostingOverrides(period.storageKey, overrides);
+      document.getElementById('rent-desc').value = '';
+      document.getElementById('rent-rate').value = '';
+      rentModal.classList.add('hidden');
+      renderCostingModule();
     });
 
     // =========================================================================

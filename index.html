@@ -2378,14 +2378,15 @@
     }
 
     function buildGrnRateIndex() {
-      // Map itemCode -> sorted list of { ts, idx, rate } (most recent first)
+      // Map itemCode -> sorted list of { ts, idx, qty, rate } (most recent first)
       const map = new Map();
       DB.grns.forEach((g, idx) => {
         const code = normCode(g.code);
         const rate = Number(g.rate) || 0;
+        const qty = Number(g.qty) || Number(g.recdQty) || 0;
         if (!code || rate <= 0) return;
         if (!map.has(code)) map.set(code, []);
-        map.get(code).push({ ts: parseDateTs(g.date), idx, rate });
+        map.get(code).push({ ts: parseDateTs(g.date), idx, qty, rate });
       });
       for (const arr of map.values()) {
         arr.sort((a, b) => (b.ts - a.ts) || (b.idx - a.idx));
@@ -2393,7 +2394,9 @@
       return map;
     }
 
-    // strictBefore = true: takes the last GRN rate strictly BEFORE targetTs (used for Opening < 1st of month & Issued < issueDate)
+    // Tier-2 / Tier-3 fallback lookup:
+    // 1. Last GRN rate strictly before targetTs (or on/before if same-day only)
+    // 2. Next (earliest future) GRN rate after targetTs if no prior GRN exists
     function lookupUnitRate(code, targetTs, rateIndex, overrides, strictBefore = true) {
       const k = normCode(code);
       if (overrides && overrides.rateOverrides && overrides.rateOverrides[k] !== undefined) {
@@ -2408,11 +2411,78 @@
         }
         const onOrBefore = list.find(x => x.ts > 0 && x.ts <= targetTs);
         if (onOrBefore) return onOrBefore.rate;
-        // If no GRN exists on or before targetTs, fall back to earliest dated GRN (never a future/current month rate)
-        const dated = list.filter(x => x.ts > 0);
-        if (dated.length) return dated[dated.length - 1].rate;
+        // Next available unit rate after targetTs (smallest ts > targetTs)
+        const after = list.filter(x => x.ts > targetTs);
+        if (after.length) return after[after.length - 1].rate;
       }
       return list[list.length - 1].rate;
+    }
+
+    // FIFO Batch Costing Engine across all historical issues:
+    // Consumes oldest GRN batches first (e.g. 4 MT @ 39,600 before 2.97 MT @ 49,150).
+    // Falls back to: (2) last GRN rate before issue date -> (3) next GRN rate after issue date.
+    function buildFifoRateLookup(rateIndex, overrides) {
+      // Group all DB.issues by itemCode, preserving original index to key each issue uniquely
+      const issuesByCode = new Map();
+      DB.issues.forEach((r, origIdx) => {
+        const code = normCode(r.code);
+        if (!code) return;
+        if (!issuesByCode.has(code)) issuesByCode.set(code, []);
+        issuesByCode.get(code).push({ origIdx, ts: parseDateTs(r.date), qty: Number(r.qty) || 0 });
+      });
+
+      const rateByOrigIdx = new Map();
+
+      for (const [code, issList] of issuesByCode.entries()) {
+        // Manual override for this item in the selected month takes precedence
+        if (overrides && overrides.rateOverrides && overrides.rateOverrides[code] !== undefined) {
+          const ov = Number(overrides.rateOverrides[code]) || 0;
+          issList.forEach(item => rateByOrigIdx.set(item.origIdx, ov));
+          continue;
+        }
+
+        // Sort issues oldest -> newest
+        issList.sort((a, b) => (a.ts - b.ts) || (a.origIdx - b.origIdx));
+
+        // Clone GRN batches sorted oldest -> newest for FIFO consumption
+        const descBatches = rateIndex.get(code) || [];
+        const batches = [...descBatches]
+          .sort((a, b) => (a.ts - b.ts) || (a.idx - b.idx))
+          .map(b => ({ ts: b.ts, rate: b.rate, remaining: b.qty > 0 ? b.qty : 0 }));
+
+        for (const iss of issList) {
+          let needed = iss.qty;
+          let consumedQty = 0;
+          let consumedCost = 0;
+
+          // Consume from oldest GRN batches received on or before the issue date
+          for (const b of batches) {
+            if (needed <= 1e-9) break;
+            if (b.remaining <= 1e-9) continue;
+            if (iss.ts > 0 && b.ts > 0 && b.ts > iss.ts) continue;
+            const take = Math.min(needed, b.remaining);
+            b.remaining -= take;
+            needed -= take;
+            consumedQty += take;
+            consumedCost += take * b.rate;
+          }
+
+          if (consumedQty > 1e-9 && needed <= 1e-9) {
+            // Fully satisfied from FIFO batch(es)
+            rateByOrigIdx.set(iss.origIdx, Math.round((consumedCost / consumedQty) * 10000) / 10000);
+          } else if (consumedQty > 1e-9 && needed > 1e-9) {
+            // Partially satisfied from remaining FIFO batch + fallback rate for overflow qty
+            const fbRate = lookupUnitRate(code, iss.ts, rateIndex, overrides, true);
+            const totalCost = consumedCost + needed * fbRate;
+            rateByOrigIdx.set(iss.origIdx, Math.round((totalCost / iss.qty) * 10000) / 10000);
+          } else {
+            // No remaining FIFO batch before issue date -> Fallback 1: last rate before issue date -> Fallback 2: next rate
+            rateByOrigIdx.set(iss.origIdx, lookupUnitRate(code, iss.ts, rateIndex, overrides, true));
+          }
+        }
+      }
+
+      return rateByOrigIdx;
     }
 
     function classifyIssueRow(r, rowId, overrides) {
@@ -2515,20 +2585,24 @@
         });
       });
 
-      // 2. Filter DB.issues for selected (Month, Year)
+      // 2. Compute FIFO unit rates across full history, then filter DB.issues for selected (Month, Year)
+      const fifoRateByOrigIdx = buildFifoRateLookup(rateIndex, overrides);
       let pricedCount = 0;
       let zeroRateCount = 0;
       const monthIssues = DB.issues
-        .filter(r => {
+        .map((r, origIdx) => ({ r, origIdx }))
+        .filter(({ r }) => {
           const pm = parseMonthYear(r.date);
           return pm && pm.y === period.year && pm.m === period.monthIdx;
         })
-        .sort((a, b) => parseDateTs(a.date) - parseDateTs(b.date));
+        .sort((a, b) => (parseDateTs(a.r.date) - parseDateTs(b.r.date)) || (a.origIdx - b.origIdx));
 
-      monthIssues.forEach((r, idx) => {
+      monthIssues.forEach(({ r, origIdx }, idx) => {
         const rowId = `ISS_${r.mirNo || idx}_${normCode(r.code)}_${idx}`;
         const ts = parseDateTs(r.date);
-        const rate = lookupUnitRate(r.code, ts, rateIndex, overrides);
+        const rate = fifoRateByOrigIdx.has(origIdx)
+          ? fifoRateByOrigIdx.get(origIdx)
+          : lookupUnitRate(r.code, ts, rateIndex, overrides, true);
         const qty = Number(r.qty) || 0;
         const total = qty * rate;
         const targetSheet = classifyIssueRow(r, rowId, overrides);
@@ -2675,7 +2749,7 @@
       document.getElementById('ckpi-lines').textContent = m.pricedCount.toLocaleString('en-IN');
       document.getElementById('ckpi-zero-rates').textContent = m.zeroRateCount > 0
         ? `${m.zeroRateCount} item(s) missing GRN rate (editable)`
-        : 'All items priced from latest GRN';
+        : 'All items priced via FIFO / historical GRN';
 
       // Render 17 Sub-Tabs
       const tabsEl = document.getElementById('costing-subtabs');

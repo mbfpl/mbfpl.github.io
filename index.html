@@ -266,8 +266,8 @@
         <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <div id="costing-period-label" class="font-medium text-slate-700"></div>
           <div class="flex items-center gap-2">
-            <button id="btn-add-rent-modal" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-semibold transition">
-              + Add Monthly Rent / Entry
+            <button id="btn-add-rent-modal" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition">
+              Vehicle &amp; Equipment Manager
             </button>
           </div>
         </div>
@@ -594,46 +594,100 @@
     </div>
   </footer>
 
-  <!-- Add Monthly Rent / Manual Costing Entry Modal -->
+  <!-- Vehicle & Equipment Manager Modal -->
   <div id="rent-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h3 class="text-sm font-bold text-slate-900">Add Monthly Rent / Manual Costing Row</h3>
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Vehicle &amp; Equipment Rent Manager</h3>
+          <p id="equip-modal-subtitle" class="text-[11px] text-slate-500">Track Start Date, Closing Date, Auto Running Days, and saved Actual Running Days per month.</p>
+        </div>
         <button id="btn-close-rent" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none">&times;</button>
       </div>
-      <form id="rent-form" class="p-5 space-y-3 text-xs">
-        <div>
-          <label for="rent-sheet" class="block font-semibold text-slate-700 mb-1">Target Costing Sheet</label>
-          <select id="rent-sheet" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50">
-            <option value="CIVIL">CIVIL (e.g. Chain JCB, Hyva, JCB Rent)</option>
-            <option value="MECHANICAL">MECHANICAL (e.g. Hydra Crane Rent)</option>
-            <option value="BNK EQUIPMENT">BNK EQUIPMENT (e.g. Loader, JCB, Hyva Rent)</option>
-            <option value="CapEx ITEMS">CapEx ITEMS</option>
-          </select>
-        </div>
-        <div>
-          <label for="rent-desc" class="block font-semibold text-slate-700 mb-1">Description (Vehicle / Party)</label>
-          <input id="rent-desc" type="text" required placeholder="e.g. HYDRA/OD03M-7228 (WALIA CRANE SERVICE)" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="rent-qty" class="block font-semibold text-slate-700 mb-1">Qty</label>
-            <input id="rent-qty" type="number" step="any" value="1" required class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+
+      <div class="p-5 space-y-5 overflow-y-auto dropdown-scroll text-xs">
+        <!-- Add New Vehicle / Equipment Form -->
+        <form id="rent-form" class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="font-bold text-slate-800">Add Vehicle / Equipment</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-3">
+              <label for="rent-sheet" class="block font-semibold text-slate-700 mb-1">Costing Sheet</label>
+              <select id="rent-sheet" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white">
+                <option value="CIVIL">CIVIL</option>
+                <option value="MECHANICAL">MECHANICAL</option>
+                <option value="BNK EQUIPMENT">BNK EQUIPMENT</option>
+                <option value="CapEx ITEMS">CapEx ITEMS</option>
+              </select>
+            </div>
+            <div class="sm:col-span-5">
+              <label for="rent-desc" class="block font-semibold text-slate-700 mb-1">Vehicle / Equipment &amp; Party</label>
+              <input id="rent-desc" type="text" required placeholder="e.g. HYDRA/OD03M-7228 (WALIA CRANE SERVICE)" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="rent-rate" class="block font-semibold text-slate-700 mb-1">Monthly Rate (&#8377;)</label>
+              <input id="rent-rate" type="number" step="any" required placeholder="85000" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white font-mono-code" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="rent-cc" class="block font-semibold text-slate-700 mb-1">Cost Centre</label>
+              <input id="rent-cc" type="text" value="Plant Work" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+            </div>
           </div>
-          <div>
-            <label for="rent-rate" class="block font-semibold text-slate-700 mb-1">Unit Rate (&#8377; Without GST)</label>
-            <input id="rent-rate" type="number" step="any" required placeholder="85000" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div class="sm:col-span-3">
+              <label for="rent-start" class="block font-semibold text-slate-700 mb-1">Starting Date</label>
+              <input id="rent-start" type="date" required class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white font-mono-code" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="rent-close" class="block font-semibold text-slate-700 mb-1">Closing Date <span class="font-normal text-slate-400">(Optional)</span></label>
+              <input id="rent-close" type="date" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white font-mono-code" />
+            </div>
+            <div class="sm:col-span-4">
+              <label class="inline-flex items-center gap-2 py-2 cursor-pointer select-none text-slate-700">
+                <input id="rent-stop-if-blank" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>Treat as Stopped if Closing Date is blank</span>
+              </label>
+            </div>
+            <div class="sm:col-span-2 flex justify-end">
+              <button type="submit" class="w-full px-3 py-2 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                + Add
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Saved Equipment List for Selected Month -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <div class="font-bold text-slate-800">Saved Vehicles &amp; Equipment (Running Days &amp; Monthly Cost)</div>
+            <span id="equip-save-toast" class="text-[11px] font-semibold text-emerald-700"></span>
+          </div>
+          <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2 px-2.5 font-semibold">Sheet</th>
+                  <th class="py-2 px-2.5 font-semibold">Vehicle / Equipment</th>
+                  <th class="py-2 px-2.5 font-semibold">Start Date</th>
+                  <th class="py-2 px-2.5 font-semibold">Closing Date</th>
+                  <th class="py-2 px-2.5 font-semibold text-right">Monthly Rate</th>
+                  <th class="py-2 px-2.5 font-semibold text-right">Auto Days</th>
+                  <th class="py-2 px-2.5 font-semibold text-right">Actual Running Days</th>
+                  <th class="py-2 px-2.5 font-semibold text-right">Month Cost</th>
+                  <th class="py-2 px-2.5"></th>
+                </tr>
+              </thead>
+              <tbody id="tbody-equipment-list" class="divide-y divide-slate-100"></tbody>
+            </table>
           </div>
         </div>
-        <div>
-          <label for="rent-cc" class="block font-semibold text-slate-700 mb-1">Cost Centre</label>
-          <input id="rent-cc" type="text" value="Plant Work" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
-        </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button id="btn-cancel-rent" type="button" class="px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Add Row</button>
-        </div>
-      </form>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50/80 flex justify-end">
+        <button id="btn-cancel-rent" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+          Done
+        </button>
+      </div>
     </div>
   </div>
 
@@ -2189,16 +2243,125 @@
       };
     }
 
-    function loadCostingOverrides(storageKey) {
+    const COSTING_MASTER_KEY = 'mash_costing_master_v2';
+
+    function loadCostingMaster() {
       try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw) return JSON.parse(raw);
+        const raw = localStorage.getItem(COSTING_MASTER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            months: parsed.months || {},
+            extraChemicals: parsed.extraChemicals || {},
+            equipment: Array.isArray(parsed.equipment) ? parsed.equipment : []
+          };
+        }
       } catch {}
-      return { opening: {}, closing: {}, rents: [], rateOverrides: {}, sheetOverrides: {} };
+      return { months: {}, extraChemicals: {}, equipment: [] };
     }
 
-    function saveCostingOverrides(storageKey, obj) {
-      try { localStorage.setItem(storageKey, JSON.stringify(obj)); } catch {}
+    function saveCostingMaster(master) {
+      try { localStorage.setItem(COSTING_MASTER_KEY, JSON.stringify(master)); } catch {}
+      // Also persist to Google Drive via Code.gs in background when connected
+      if (gasUrl && authCreds && authCreds.user && authCreds.pass) {
+        fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveCosting', user: authCreds.user, pass: authCreds.pass, state: master })
+        }).catch(() => {});
+      }
+    }
+
+    async function syncCostingMasterFromServer() {
+      if (!gasUrl || !authCreds || !authCreds.user || !authCreds.pass) return;
+      try {
+        const res = await fetch(buildGasUrl(gasUrl, { action: 'getcosting', user: authCreds.user, pass: authCreds.pass }));
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json && json.ok && json.state && typeof json.state === 'object' && Object.keys(json.state).length) {
+          const local = loadCostingMaster();
+          const merged = {
+            months: { ...(json.state.months || {}), ...(local.months || {}) },
+            extraChemicals: { ...(json.state.extraChemicals || {}), ...(local.extraChemicals || {}) },
+            equipment: (local.equipment && local.equipment.length) ? local.equipment : (json.state.equipment || [])
+          };
+          try { localStorage.setItem(COSTING_MASTER_KEY, JSON.stringify(merged)); } catch {}
+          if (activePage === 'costing') renderCostingModule();
+        }
+      } catch {}
+    }
+
+    function getMonthKey(year, monthIdx) {
+      return `${year}_${monthIdx}`;
+    }
+
+    function getPrevMonthKey(year, monthIdx) {
+      let pm = monthIdx - 1;
+      let py = year;
+      if (pm < 0) { pm = 11; py -= 1; }
+      return { key: `${py}_${pm}`, label: `${MONTH_NAMES[pm]} ${py}` };
+    }
+
+    function getChemicalsForSheet(sheetName, master) {
+      const base = CHEM_STOCK_TEMPLATES[sheetName] || [];
+      const extra = (master.extraChemicals && master.extraChemicals[sheetName]) || [];
+      return [...base, ...extra];
+    }
+
+    function getMonthOverrides(master, year, monthIdx) {
+      const key = getMonthKey(year, monthIdx);
+      if (!master.months[key]) {
+        master.months[key] = { opening: {}, closing: {}, rateOverrides: {}, actualDays: {}, sheetOverrides: {} };
+      }
+      const mo = master.months[key];
+      if (!mo.opening) mo.opening = {};
+      if (!mo.closing) mo.closing = {};
+      if (!mo.rateOverrides) mo.rateOverrides = {};
+      if (!mo.actualDays) mo.actualDays = {};
+      if (!mo.sheetOverrides) mo.sheetOverrides = {};
+      return mo;
+    }
+
+    // Returns { qty, carriedFrom } where previous month's closing automatically becomes next month's opening
+    function getEffectiveOpening(master, year, monthIdx, chemKey) {
+      const mo = getMonthOverrides(master, year, monthIdx);
+      if (mo.opening[chemKey] !== undefined && mo.opening[chemKey] !== null && mo.opening[chemKey] !== '') {
+        return { qty: Number(mo.opening[chemKey]) || 0, carriedFrom: null };
+      }
+      const prev = getPrevMonthKey(year, monthIdx);
+      const prevMo = master.months[prev.key];
+      if (prevMo && prevMo.closing && prevMo.closing[chemKey] !== undefined && Number(prevMo.closing[chemKey]) > 0) {
+        return { qty: Number(prevMo.closing[chemKey]) || 0, carriedFrom: prev.label };
+      }
+      return { qty: 0, carriedFrom: null };
+    }
+
+    function calcEquipmentDaysForMonth(eq, year, monthIdx) {
+      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+      if (!eq.startDate) return { daysInMonth, autoDays: 0, status: 'Stopped (No Start Date)' };
+      if (!eq.closingDate && eq.stopIfBlank) {
+        return { daysInMonth, autoDays: 0, status: 'Stopped (No Closing Date)' };
+      }
+
+      const mStart = new Date(year, monthIdx, 1);
+      const mEnd = new Date(year, monthIdx, daysInMonth);
+      const parseIso = (str) => {
+        const parts = String(str || '').split('-').map(Number);
+        return parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : null;
+      };
+
+      const sDate = parseIso(eq.startDate);
+      const cDate = eq.closingDate ? parseIso(eq.closingDate) : mEnd;
+      if (!sDate || !cDate) return { daysInMonth, autoDays: 0, status: 'Stopped' };
+
+      const effStart = sDate > mStart ? sDate : mStart;
+      const effEnd = cDate < mEnd ? cDate : mEnd;
+      if (effEnd < effStart) {
+        return { daysInMonth, autoDays: 0, status: cDate < mStart ? 'Closed' : 'Not Started' };
+      }
+      const diffDays = Math.floor((effEnd - effStart) / (24 * 60 * 60 * 1000)) + 1;
+      const status = eq.closingDate ? (cDate <= mEnd ? 'Closed' : 'Running') : 'Running';
+      return { daysInMonth, autoDays: diffDays, status };
     }
 
     function buildGrnRateIndex() {
@@ -2292,18 +2455,20 @@
 
     function computeCostingModel() {
       const period = getSelectedCostingPeriod();
-      const overrides = loadCostingOverrides(period.storageKey);
+      const master = loadCostingMaster();
+      const overrides = getMonthOverrides(master, period.year, period.monthIdx);
       const rateIndex = buildGrnRateIndex();
 
       const sheets = {};
       EXCEL_SHEET_ORDER.forEach(name => { sheets[name] = []; });
 
-      // 1. Add Opening Stock rows for the 3 chemical sheets (and MAIN SHEET)
+      // 1. Add Opening Stock rows for the 3 chemical sheets (including extra chemicals & previous month carry-forward)
       const periodEndTs = new Date(period.year, period.monthIdx + 1, 0).getTime();
-      Object.entries(CHEM_STOCK_TEMPLATES).forEach(([sheetName, items]) => {
+      Object.keys(CHEM_STOCK_TEMPLATES).forEach(sheetName => {
+        const items = getChemicalsForSheet(sheetName, master);
         items.forEach(item => {
           const opKey = `${sheetName}__${item.code}`;
-          const qty = Number(overrides.opening[opKey]) || 0;
+          const { qty } = getEffectiveOpening(master, period.year, period.monthIdx, opKey);
           if (qty > 0) {
             const rate = lookupUnitRate(item.code, periodEndTs, rateIndex, overrides);
             const rowObj = {
@@ -2369,29 +2534,40 @@
         if (sheets[targetSheet]) sheets[targetSheet].push(rowObj);
       });
 
-      // 3. Add Monthly Rent / Manual entries
-      (overrides.rents || []).forEach((rent, idx) => {
-        const qty = Number(rent.qty) || 1;
-        const rate = Number(rent.rate) || 0;
+      // 3. Add Equipment / Vehicle Rent entries calculated from Start/Closing Date or saved Actual Running Days
+      (master.equipment || []).forEach(eq => {
+        const { daysInMonth, autoDays } = calcEquipmentDaysForMonth(eq, period.year, period.monthIdx);
+        const savedActual = overrides.actualDays[eq.id];
+        const effDays = (savedActual !== undefined && savedActual !== null && savedActual !== '')
+          ? Number(savedActual) || 0
+          : autoDays;
+        if (effDays <= 0) return;
+
+        const monthlyRate = Number(eq.monthlyRate) || 0;
+        const proratedTotal = effDays === daysInMonth
+          ? monthlyRate
+          : Math.round((monthlyRate / daysInMonth) * effDays * 100) / 100;
+        const qtyRatio = Math.round((effDays / daysInMonth) * 1000) / 1000;
+
         const rowObj = {
-          rowId: `RENT_${idx}`,
+          rowId: `EQUIP_${eq.id}`,
           date: period.monthName,
-          mirNo: String(period.year),
+          mirNo: `${effDays}/${daysInMonth} DAYS`,
           code: 'RENT',
-          desc: rent.desc,
+          desc: eq.desc,
           uom: 'SET',
-          qty,
-          dept: rent.sheet === 'CIVIL' ? 'CIVIL' : 'Mechanical',
-          costCentre: rent.cc || 'Plant Work',
-          issuedTo: rent.sheet === 'BNK EQUIPMENT' ? 'BNK Power Solution' : '',
+          qty: qtyRatio,
+          dept: eq.sheet === 'CIVIL' ? 'CIVIL' : 'Mechanical',
+          costCentre: eq.cc || 'Plant Work',
+          issuedTo: eq.sheet === 'BNK EQUIPMENT' ? 'BNK Power Solution' : '',
           recBy: '',
-          rate,
-          total: qty * rate,
-          targetSheet: rent.sheet,
+          rate: monthlyRate,
+          total: proratedTotal,
+          targetSheet: eq.sheet,
           isRent: true,
-          rentIdx: idx
+          equipId: eq.id
         };
-        if (sheets[rent.sheet]) sheets[rent.sheet].push(rowObj);
+        if (sheets[eq.sheet]) sheets[eq.sheet].push(rowObj);
       });
 
       // 4. Compute Sheet Totals & Chemical Closing Stock (Next Month Opening)
@@ -2404,7 +2580,7 @@
         grossTotals[name] = sheets[name].reduce((s, r) => s + (Number(r.total) || 0), 0);
         closingTotals[name] = 0;
         if (CHEM_STOCK_TEMPLATES[name]) {
-          CHEM_STOCK_TEMPLATES[name].forEach(item => {
+          getChemicalsForSheet(name, master).forEach(item => {
             const clKey = `${name}__${item.code}`;
             const clQty = Number(overrides.closing[clKey]) || 0;
             const rate = lookupUnitRate(item.code, periodEndTs, rateIndex, overrides);
@@ -2442,6 +2618,7 @@
 
       return {
         period,
+        master,
         overrides,
         rateIndex,
         periodEndTs,
@@ -2598,11 +2775,17 @@
 
       let chemEditorHtml = '';
       if (chemTemplate) {
+        const allChems = getChemicalsForSheet(sheetName, m.master);
         chemEditorHtml = `
-          <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-slate-800">Plant Side Opening &amp; Closing Stock (${escapeHtml(sheetName)})</div>
-              <div class="text-[11px] text-slate-500">Opening adds to consumption; Closing (${m.period.nextMonthName} Opening) deducts from consumption.</div>
+              <div>
+                <div class="text-xs font-bold text-slate-800">Plant Side Opening &amp; Closing Balance (${escapeHtml(sheetName)})</div>
+                <div class="text-[11px] text-slate-500">Closing balance saved for ${m.period.monthName} automatically becomes Opening balance for ${m.period.nextMonthName}.</div>
+              </div>
+              <button type="button" id="btn-save-chem-balances" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                Save Balances (${m.period.monthName})
+              </button>
             </div>
             <div class="overflow-x-auto table-scroll">
               <table class="w-full text-left border-collapse text-xs">
@@ -2610,40 +2793,73 @@
                   <tr class="text-slate-500 border-b border-slate-200">
                     <th class="py-1.5 px-2">Item Code</th>
                     <th class="py-1.5 px-2">Description</th>
-                    <th class="py-1.5 px-2 text-right">Opening Qty</th>
-                    <th class="py-1.5 px-2 text-right">Closing Qty (${m.period.nextMonthName})</th>
+                    <th class="py-1.5 px-2 text-right">Opening Qty (${m.period.monthName})</th>
+                    <th class="py-1.5 px-2 text-right">Closing Qty (${m.period.nextMonthName} Opening)</th>
                     <th class="py-1.5 px-2 text-right">Unit Rate</th>
                     <th class="py-1.5 px-2 text-right">Closing Value</th>
+                    <th class="py-1.5 px-2"></th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200/70">
-                  ${chemTemplate.map(item => {
+                  ${allChems.map(item => {
                     const k = `${sheetName}__${item.code}`;
-                    const opQty = Number(m.overrides.opening[k]) || 0;
+                    const effOp = getEffectiveOpening(m.master, m.period.year, m.period.monthIdx, k);
                     const clQty = Number(m.overrides.closing[k]) || 0;
                     const rate = lookupUnitRate(item.code, m.periodEndTs, m.rateIndex, m.overrides);
                     return `
                       <tr>
-                        <td class="py-1.5 px-2 font-mono-code text-indigo-700">${escapeHtml(item.code)}</td>
-                        <td class="py-1.5 px-2">${escapeHtml(item.desc)}</td>
+                        <td class="py-1.5 px-2 font-mono-code text-indigo-700 whitespace-nowrap">${escapeHtml(item.code)}</td>
+                        <td class="py-1.5 px-2">
+                          <div>${escapeHtml(item.desc)}</div>
+                          ${effOp.carriedFrom ? `<div class="text-[10px] text-emerald-700">Auto-carried from ${escapeHtml(effOp.carriedFrom)} Closing</div>` : ''}
+                        </td>
                         <td class="py-1.5 px-2 text-right">
-                          <input type="number" step="any" data-chem-opening="${escapeHtml(k)}" value="${opQty}" class="w-24 text-right px-2 py-1 border border-slate-300 rounded bg-white font-mono-code" />
+                          <input type="number" step="any" data-chem-opening="${escapeHtml(k)}" value="${effOp.qty}" class="w-24 text-right px-2 py-1 border border-slate-300 rounded bg-white font-mono-code" />
                         </td>
                         <td class="py-1.5 px-2 text-right">
                           <input type="number" step="any" data-chem-closing="${escapeHtml(k)}" value="${clQty}" class="w-24 text-right px-2 py-1 border border-slate-300 rounded bg-white font-mono-code" />
                         </td>
                         <td class="py-1.5 px-2 text-right font-mono-code">${formatNum(rate)}</td>
                         <td class="py-1.5 px-2 text-right font-mono-code font-semibold">${fmtRupee(clQty * rate)}</td>
+                        <td class="py-1.5 px-2 text-right">
+                          ${item.isCustom ? `<button type="button" data-del-chem="${escapeHtml(item.code)}" class="text-rose-600 hover:underline text-[11px]">Remove</button>` : ''}
+                        </td>
                       </tr>
                     `;
                   }).join('')}
                 </tbody>
               </table>
             </div>
-            <div class="flex flex-wrap items-center justify-end gap-4 pt-1 text-xs">
-              <span>Gross Issued + Opening: <strong class="font-mono-code">${fmtRupee(gross)}</strong></span>
-              <span>Less Closing Stock: <strong class="font-mono-code text-amber-800">${fmtRupee(closing)}</strong></span>
-              <span>Actual Consumption: <strong class="font-mono-code text-emerald-800">${fmtRupee(net)}</strong></span>
+
+            <!-- Add Extra Chemical Inline Form -->
+            <div class="pt-2 border-t border-slate-200 flex flex-wrap items-end gap-2">
+              <div class="flex-1 min-w-[160px]">
+                <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-0.5">Add Extra Chemical Code</label>
+                <input id="extra-chem-code" type="text" list="catalog-chem-datalist" placeholder="e.g. ARMPC-000-000-082" class="w-full px-2.5 py-1.5 text-xs font-mono-code border border-slate-300 rounded-lg bg-white" />
+                <datalist id="catalog-chem-datalist">
+                  ${DB.catalog.filter(c => normCode(c.code).startsWith('ARMPC') || normCode(c.code).startsWith('LAB-CHEM')).slice(0, 150).map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.desc)}</option>`).join('')}
+                </datalist>
+              </div>
+              <div class="flex-[2] min-w-[200px]">
+                <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-0.5">Chemical Description</label>
+                <input id="extra-chem-desc" type="text" placeholder="Auto-filled from Material Code or type name" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <div class="w-20">
+                <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-0.5">UOM</label>
+                <input id="extra-chem-uom" type="text" value="KG" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <button type="button" id="btn-add-extra-chem" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                + Add Chemical
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+              <span id="chem-save-status" class="text-[11px] font-semibold text-emerald-700"></span>
+              <div class="flex flex-wrap items-center gap-4">
+                <span>Gross Issued + Opening: <strong class="font-mono-code">${fmtRupee(gross)}</strong></span>
+                <span>Less Closing Stock: <strong class="font-mono-code text-amber-800">${fmtRupee(closing)}</strong></span>
+                <span>Actual Consumption: <strong class="font-mono-code text-emerald-800">${fmtRupee(net)}</strong></span>
+              </div>
             </div>
           </div>
         `;
@@ -2667,7 +2883,7 @@
           </td>
           <td class="py-2 px-2.5 text-right font-mono-code font-semibold">${fmtRupee(r.total)}</td>
           <td class="py-2 px-2.5 text-right">
-            ${r.isRent ? `<button type="button" data-del-rent="${r.rentIdx}" class="text-rose-600 hover:underline text-[11px]">Remove</button>` : ''}
+            ${r.isRent ? `<button type="button" data-open-equip="${escapeHtml(r.equipId || '')}" class="text-indigo-600 hover:underline text-[11px]">Edit Days</button>` : ''}
           </td>
         </tr>
       `).join('') : `<tr><td colspan="13" class="py-8 text-center text-slate-400">No entries for ${escapeHtml(sheetName)} in ${m.period.monthName} ${m.period.year}.</td></tr>`;
@@ -2707,38 +2923,92 @@
     }
 
     function bindCostingSheetInteractions(container, m, sheetName) {
+      const saveBtn = container.querySelector('#btn-save-chem-balances');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          container.querySelectorAll('[data-chem-opening]').forEach(inp => {
+            m.overrides.opening[inp.getAttribute('data-chem-opening')] = Number(inp.value) || 0;
+          });
+          container.querySelectorAll('[data-chem-closing]').forEach(inp => {
+            m.overrides.closing[inp.getAttribute('data-chem-closing')] = Number(inp.value) || 0;
+          });
+          saveCostingMaster(m.master);
+          renderCostingModule();
+          const st = document.getElementById('chem-save-status');
+          if (st) st.textContent = `Saved ${m.period.monthName} balances (Closing will auto-fill ${m.period.nextMonthName} Opening).`;
+        });
+      }
+
       container.querySelectorAll('[data-chem-opening]').forEach(inp => {
         inp.addEventListener('change', () => {
-          const k = inp.getAttribute('data-chem-opening');
-          m.overrides.opening[k] = Number(inp.value) || 0;
-          saveCostingOverrides(m.period.storageKey, m.overrides);
+          m.overrides.opening[inp.getAttribute('data-chem-opening')] = Number(inp.value) || 0;
+          saveCostingMaster(m.master);
           renderCostingModule();
         });
       });
+
       container.querySelectorAll('[data-chem-closing]').forEach(inp => {
         inp.addEventListener('change', () => {
-          const k = inp.getAttribute('data-chem-closing');
-          m.overrides.closing[k] = Number(inp.value) || 0;
-          saveCostingOverrides(m.period.storageKey, m.overrides);
+          m.overrides.closing[inp.getAttribute('data-chem-closing')] = Number(inp.value) || 0;
+          saveCostingMaster(m.master);
           renderCostingModule();
         });
       });
+
+      const extraCodeInp = container.querySelector('#extra-chem-code');
+      const extraDescInp = container.querySelector('#extra-chem-desc');
+      const extraUomInp = container.querySelector('#extra-chem-uom');
+      if (extraCodeInp) {
+        extraCodeInp.addEventListener('input', () => {
+          const found = DB.catalog.find(c => normCode(c.code) === normCode(extraCodeInp.value));
+          if (found) {
+            extraDescInp.value = found.desc || '';
+            extraUomInp.value = found.uom || 'KG';
+          }
+        });
+      }
+
+      const addChemBtn = container.querySelector('#btn-add-extra-chem');
+      if (addChemBtn) {
+        addChemBtn.addEventListener('click', () => {
+          const code = normCode(extraCodeInp.value);
+          const desc = String(extraDescInp.value || '').trim();
+          const uom = String(extraUomInp.value || 'KG').trim() || 'KG';
+          if (!code || !desc) return;
+          if (!m.master.extraChemicals[sheetName]) m.master.extraChemicals[sheetName] = [];
+          const exists = getChemicalsForSheet(sheetName, m.master).some(c => normCode(c.code) === code);
+          if (!exists) {
+            const tag = sheetName.includes('Naturegen') ? 'Naturegen Biotechnologies' : 'OTHER';
+            m.master.extraChemicals[sheetName].push({ code, desc, uom, tag, isCustom: true });
+            saveCostingMaster(m.master);
+            renderCostingModule();
+          }
+        });
+      }
+
+      container.querySelectorAll('[data-del-chem]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = normCode(btn.getAttribute('data-del-chem'));
+          if (m.master.extraChemicals[sheetName]) {
+            m.master.extraChemicals[sheetName] = m.master.extraChemicals[sheetName].filter(c => normCode(c.code) !== code);
+            saveCostingMaster(m.master);
+            renderCostingModule();
+          }
+        });
+      });
+
       container.querySelectorAll('[data-rate-code]').forEach(inp => {
         inp.addEventListener('change', () => {
           const code = inp.getAttribute('data-rate-code');
           if (!code || code === 'RENT') return;
           m.overrides.rateOverrides[code] = Number(inp.value) || 0;
-          saveCostingOverrides(m.period.storageKey, m.overrides);
+          saveCostingMaster(m.master);
           renderCostingModule();
         });
       });
-      container.querySelectorAll('[data-del-rent]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.getAttribute('data-del-rent'));
-          m.overrides.rents.splice(idx, 1);
-          saveCostingOverrides(m.period.storageKey, m.overrides);
-          renderCostingModule();
-        });
+
+      container.querySelectorAll('[data-open-equip]').forEach(btn => {
+        btn.addEventListener('click', openEquipmentModal);
       });
     }
 
@@ -2773,7 +3043,7 @@
           aoa.push([]);
           aoa.push(['', '', 'CATEGORY', 'ITEM CODE', 'DESCRIPTION', 'UOM', `${m.period.nextMonthName} OPENING QTY`, 'UNIT RATE', 'AMOUNT']);
           const startClRow = aoa.length + 1;
-          CHEM_STOCK_TEMPLATES[sheetName].forEach(item => {
+          getChemicalsForSheet(sheetName, m.master).forEach(item => {
             const k = `${sheetName}__${item.code}`;
             const clQty = Number(m.overrides.closing[k]) || 0;
             const rate = lookupUnitRate(item.code, m.periodEndTs, m.rateIndex, m.overrides);
@@ -2853,27 +3123,126 @@
     costingYearInput.addEventListener('change', renderCostingModule);
     document.getElementById('btn-costing-download').addEventListener('click', exportCostingWorkbookXlsx);
 
-    // Rent Modal Handlers
+    // Vehicle & Equipment Manager Modal Handlers
     const rentModal = document.getElementById('rent-modal');
-    document.getElementById('btn-add-rent-modal').addEventListener('click', () => rentModal.classList.remove('hidden'));
+
+    function renderEquipmentModalTable() {
+      const period = getSelectedCostingPeriod();
+      const master = loadCostingMaster();
+      const mo = getMonthOverrides(master, period.year, period.monthIdx);
+      document.getElementById('equip-modal-subtitle').textContent =
+        `Calculating running days for ${period.monthName} ${period.year}. Actual Running Days entered here are saved for this month until edited.`;
+
+      const tbody = document.getElementById('tbody-equipment-list');
+      if (!master.equipment.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">No vehicles or equipment added yet. Add one above to calculate monthly rent.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = master.equipment.map(eq => {
+        const { daysInMonth, autoDays, status } = calcEquipmentDaysForMonth(eq, period.year, period.monthIdx);
+        const savedAct = mo.actualDays[eq.id];
+        const hasSavedAct = savedAct !== undefined && savedAct !== null && savedAct !== '';
+        const effDays = hasSavedAct ? (Number(savedAct) || 0) : autoDays;
+        const mRate = Number(eq.monthlyRate) || 0;
+        const cost = effDays === daysInMonth ? mRate : Math.round((mRate / daysInMonth) * effDays * 100) / 100;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-2.5 font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(eq.sheet)}</td>
+            <td class="py-2 px-2.5">
+              <div class="font-medium text-slate-900">${escapeHtml(eq.desc)}</div>
+              <div class="text-[10px] text-slate-500">${escapeHtml(status)} &bull; ${escapeHtml(eq.cc || 'Plant Work')}</div>
+            </td>
+            <td class="py-2 px-2.5">
+              <input type="date" data-eq-start="${escapeHtml(eq.id)}" value="${escapeHtml(eq.startDate || '')}" class="px-1.5 py-1 border border-slate-200 rounded font-mono-code text-[11px]" />
+            </td>
+            <td class="py-2 px-2.5">
+              <input type="date" data-eq-close="${escapeHtml(eq.id)}" value="${escapeHtml(eq.closingDate || '')}" class="px-1.5 py-1 border border-slate-200 rounded font-mono-code text-[11px]" />
+            </td>
+            <td class="py-2 px-2.5 text-right font-mono-code">${fmtRupee(mRate)}</td>
+            <td class="py-2 px-2.5 text-right font-mono-code text-slate-600">${autoDays}/${daysInMonth}</td>
+            <td class="py-2 px-2.5 text-right">
+              <input type="number" min="0" max="${daysInMonth}" step="any" data-eq-actual="${escapeHtml(eq.id)}"
+                value="${hasSavedAct ? savedAct : ''}" placeholder="${autoDays}"
+                class="w-20 text-right px-2 py-1 border border-indigo-300 rounded bg-indigo-50/40 font-mono-code font-semibold" title="Actual running days for ${period.monthName} ${period.year}" />
+            </td>
+            <td class="py-2 px-2.5 text-right font-mono-code font-bold text-emerald-800">${fmtRupee(cost)}</td>
+            <td class="py-2 px-2.5 text-right">
+              <button type="button" data-eq-del="${escapeHtml(eq.id)}" class="text-rose-600 hover:underline text-[11px]">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const flashSaved = () => {
+        const el = document.getElementById('equip-save-toast');
+        if (el) el.textContent = 'Saved!';
+        setTimeout(() => { if (el) el.textContent = ''; }, 1800);
+      };
+
+      tbody.querySelectorAll('[data-eq-start]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const item = master.equipment.find(x => x.id === inp.getAttribute('data-eq-start'));
+          if (item) { item.startDate = inp.value; saveCostingMaster(master); renderEquipmentModalTable(); renderCostingModule(); flashSaved(); }
+        });
+      });
+      tbody.querySelectorAll('[data-eq-close]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const item = master.equipment.find(x => x.id === inp.getAttribute('data-eq-close'));
+          if (item) { item.closingDate = inp.value; saveCostingMaster(master); renderEquipmentModalTable(); renderCostingModule(); flashSaved(); }
+        });
+      });
+      tbody.querySelectorAll('[data-eq-actual]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const id = inp.getAttribute('data-eq-actual');
+          if (inp.value === '') delete mo.actualDays[id];
+          else mo.actualDays[id] = Number(inp.value) || 0;
+          saveCostingMaster(master);
+          renderEquipmentModalTable();
+          renderCostingModule();
+          flashSaved();
+        });
+      });
+      tbody.querySelectorAll('[data-eq-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-eq-del');
+          master.equipment = master.equipment.filter(x => x.id !== id);
+          saveCostingMaster(master);
+          renderEquipmentModalTable();
+          renderCostingModule();
+        });
+      });
+    }
+
+    function openEquipmentModal() {
+      renderEquipmentModalTable();
+      rentModal.classList.remove('hidden');
+    }
+
+    document.getElementById('btn-add-rent-modal').addEventListener('click', openEquipmentModal);
     [document.getElementById('btn-close-rent'), document.getElementById('btn-cancel-rent')].forEach(b => {
       b.addEventListener('click', () => rentModal.classList.add('hidden'));
     });
+
     document.getElementById('rent-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const period = getSelectedCostingPeriod();
-      const overrides = loadCostingOverrides(period.storageKey);
-      overrides.rents.push({
+      const master = loadCostingMaster();
+      master.equipment.push({
+        id: 'eq_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         sheet: document.getElementById('rent-sheet').value,
         desc: document.getElementById('rent-desc').value.trim(),
-        qty: Number(document.getElementById('rent-qty').value) || 1,
-        rate: Number(document.getElementById('rent-rate').value) || 0,
-        cc: document.getElementById('rent-cc').value.trim() || 'Plant Work'
+        monthlyRate: Number(document.getElementById('rent-rate').value) || 0,
+        cc: document.getElementById('rent-cc').value.trim() || 'Plant Work',
+        startDate: document.getElementById('rent-start').value,
+        closingDate: document.getElementById('rent-close').value,
+        stopIfBlank: document.getElementById('rent-stop-if-blank').checked
       });
-      saveCostingOverrides(period.storageKey, overrides);
+      saveCostingMaster(master);
       document.getElementById('rent-desc').value = '';
       document.getElementById('rent-rate').value = '';
-      rentModal.classList.add('hidden');
+      document.getElementById('rent-close').value = '';
+      renderEquipmentModalTable();
       renderCostingModule();
     });
 
@@ -2881,10 +3250,9 @@
     // 9. AUTHENTICATION & INITIALIZATION
     // =========================================================================
     const LOCAL_USERS = {
-      'admin': 'mash@m402',
-      'aswini': 'aswini@2026',
-      'ashish': 'ashish@prajapati',
-      'store': 'store@2026'
+      'admin': 'mash@0054',
+      'ashish': 'ashish@249',
+      'store': 'store@2020'
     };
     let authCreds = null;
 
@@ -2918,6 +3286,7 @@
         }
         try { sessionStorage.setItem('mash_mt_auth', JSON.stringify(authCreds)); } catch {}
         applyRolePermissions();
+        syncCostingMasterFromServer();
         loginOverlay.classList.add('hidden');
       } finally {
         hideLoadingScreen();

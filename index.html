@@ -111,6 +111,9 @@
             <button id="nav-costing" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
               Costing
             </button>
+            <button id="nav-lookup" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              PO / GRN / Vendor
+            </button>
           </div>
           <span id="data-source-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -272,6 +275,68 @@
           </div>
         </div>
       </div>
+
+      <!-- PO / GRN / Vendor Search Bar (4 Placeholders) -->
+      <div id="lookup-search-bar" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-start">
+          <!-- 1. PO No -->
+          <div class="lg:col-span-3 relative">
+            <label for="input-lookup-po" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">1. Search by PO No.</label>
+            <div class="relative">
+              <input id="input-lookup-po" type="text" autocomplete="off" placeholder="e.g. T-11291, 12233, 10079..."
+                class="w-full pl-3 pr-8 py-2.5 text-sm font-mono-code bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              <button id="clear-lookup-po" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm font-bold px-1">&times;</button>
+            </div>
+            <div id="dropdown-lookup-po" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto dropdown-scroll divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- 2. GRN No -->
+          <div class="lg:col-span-3 relative">
+            <label for="input-lookup-grn" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">2. Search by GRN No.</label>
+            <div class="relative">
+              <input id="input-lookup-grn" type="text" autocomplete="off" placeholder="e.g. 1068, 1202, 269..."
+                class="w-full pl-3 pr-8 py-2.5 text-sm font-mono-code bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              <button id="clear-lookup-grn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm font-bold px-1">&times;</button>
+            </div>
+            <div id="dropdown-lookup-grn" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto dropdown-scroll divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- 3. Vendor Name (Multi-Select) -->
+          <div class="lg:col-span-4 relative">
+            <label for="input-lookup-vendor" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">3. Search by Vendor (Multi-Select)</label>
+            <div class="relative">
+              <input id="input-lookup-vendor" type="text" autocomplete="off" placeholder="Type vendor name to add one or multiple..."
+                class="w-full pl-3 pr-8 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              <button id="clear-lookup-vendor" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm font-bold px-1">&times;</button>
+            </div>
+            <div id="dropdown-lookup-vendor" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto dropdown-scroll divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- 4. Financial Year Filter + Reset -->
+          <div class="lg:col-span-2 flex gap-2 items-end">
+            <div class="flex-1">
+              <label for="lookup-fy-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">4. Financial Year</label>
+              <select id="lookup-fy-select" class="w-full py-2.5 px-2.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ALL">All Years</option>
+                <option value="2627">FY 26-27</option>
+                <option value="2526">FY 25-26</option>
+                <option value="2425">FY 24-25</option>
+              </select>
+            </div>
+            <button id="btn-reset-lookup" type="button" class="py-2.5 px-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Selected Multi-Vendor Chips + Excel Download -->
+        <div id="selected-vendors-bar" class="hidden flex-wrap items-center justify-between gap-2 pt-1">
+          <div id="selected-vendors-chips" class="flex flex-wrap items-center gap-1.5"></div>
+          <button id="btn-download-vendor-xlsx" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-1.5">
+            <span>&#11015;</span> Download Vendor Excel (.xlsx)
+          </button>
+        </div>
+      </div>
     </section>
 
     <!-- ITEM DETAIL VIEW (Shown when a Material Code / Description is selected) -->
@@ -293,32 +358,42 @@
           </button>
         </div>
 
-        <!-- KPI Summary Row -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-5">
+        <!-- KPI Summary Row (7 Cards including Current Price & All-Time Lowest Price) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 mt-5">
           <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Current Stock</div>
-            <div id="kpi-stock" class="text-2xl font-bold text-emerald-900 mt-1">0</div>
+            <div id="kpi-stock" class="text-xl font-bold text-emerald-900 mt-1">0</div>
             <div id="kpi-stock-sub" class="text-[11px] text-emerald-700 mt-0.5">From Daily Stock</div>
           </div>
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-700">Total Indented</div>
-            <div id="kpi-indent" class="text-2xl font-bold text-blue-900 mt-1">0</div>
+            <div id="kpi-indent" class="text-xl font-bold text-blue-900 mt-1">0</div>
             <div id="kpi-indent-count" class="text-[11px] text-blue-700 mt-0.5">0 indents</div>
           </div>
           <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Total GRN Received</div>
-            <div id="kpi-grn" class="text-2xl font-bold text-indigo-900 mt-1">0</div>
+            <div id="kpi-grn" class="text-xl font-bold text-indigo-900 mt-1">0</div>
             <div id="kpi-grn-count" class="text-[11px] text-indigo-700 mt-0.5">0 GRN entries</div>
           </div>
           <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Total Daily Issued</div>
-            <div id="kpi-issue" class="text-2xl font-bold text-amber-900 mt-1">0</div>
+            <div id="kpi-issue" class="text-xl font-bold text-amber-900 mt-1">0</div>
             <div id="kpi-issue-count" class="text-[11px] text-amber-700 mt-0.5">0 issue slips</div>
           </div>
-          <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-200 col-span-2 sm:col-span-1">
+          <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-200">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">PO Links Matched</div>
-            <div id="kpi-links" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+            <div id="kpi-links" class="text-xl font-bold text-slate-900 mt-1">0</div>
             <div class="text-[11px] text-slate-600 mt-0.5">Indent &harr; GRN via PO</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-violet-50/70 border border-violet-200">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-violet-700">Current Price</div>
+            <div id="kpi-curr-price" class="text-xl font-bold text-violet-900 mt-1">-</div>
+            <div id="kpi-curr-price-sub" class="text-[11px] text-violet-700 mt-0.5 truncate">Latest GRN rate</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200 col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-teal-700">All-Time Lowest</div>
+            <div id="kpi-low-price" class="text-xl font-bold text-teal-900 mt-1">-</div>
+            <div id="kpi-low-price-sub" class="text-[11px] text-teal-700 mt-0.5 truncate">Lowest GRN rate</div>
           </div>
         </div>
       </div>
@@ -446,6 +521,11 @@
           </table>
         </div>
       </div>
+    </section>
+
+    <!-- PO / GRN / VENDOR LOOKUP PAGE -->
+    <section id="lookup-view" class="hidden space-y-5">
+      <div id="lookup-results-container"></div>
     </section>
 
     <!-- MONTHLY COSTING PAGE (17 Sub-Tabs matching Excel Costing Workbook) -->
@@ -1194,6 +1274,7 @@
       // 2. For 'store' user: hide Issue by Person nav, Mini Views, Direct Sheet Links, Indent<->GRN Link card, and Detail Ledger Tabs card
       document.getElementById('nav-issues-person').classList.toggle('hidden', storeOnly);
       document.getElementById('nav-costing').classList.toggle('hidden', storeOnly);
+      document.getElementById('nav-lookup').classList.toggle('hidden', storeOnly);
       document.getElementById('btn-back-home').classList.toggle('hidden', storeOnly);
       document.getElementById('indent-grn-link-card').classList.toggle('hidden', storeOnly);
       document.getElementById('detail-ledger-card').classList.toggle('hidden', storeOnly);
@@ -1203,6 +1284,7 @@
         document.getElementById('home-overview-view').classList.add('hidden');
         document.getElementById('issue-person-view').classList.add('hidden');
         document.getElementById('costing-view').classList.add('hidden');
+        document.getElementById('lookup-view').classList.add('hidden');
       } else if (activePage === 'materials' && !selectedItemCode) {
         document.getElementById('home-overview-view').classList.remove('hidden');
       }
@@ -1264,6 +1346,27 @@
       document.getElementById('kpi-grn-count').textContent = `${grns.length} GRN entry(s)`;
       document.getElementById('kpi-issue').textContent = `${formatNum(totalIssued)} ${item.uom || ''}`;
       document.getElementById('kpi-issue-count').textContent = `${issues.length} issue slip(s)`;
+
+      // Current Price (latest dated GRN rate) & All-Time Lowest Price
+      const pricedGrns = grns
+        .map((g, idx) => ({ g, idx, ts: parseDateTs(g.date), rate: Number(g.rate) || 0 }))
+        .filter(x => x.rate > 0);
+      if (pricedGrns.length) {
+        const latestSorted = [...pricedGrns].sort((a, b) => (b.ts - a.ts) || (b.idx - a.idx));
+        const curr = latestSorted[0];
+        const low = [...pricedGrns].sort((a, b) => a.rate - b.rate)[0];
+        document.getElementById('kpi-curr-price').innerHTML = `&#8377;${formatNum(curr.rate)}`;
+        document.getElementById('kpi-curr-price-sub').textContent = `${curr.g.date || curr.g.fy}${curr.g.vendor ? ' • ' + curr.g.vendor : ''}`;
+        document.getElementById('kpi-curr-price-sub').title = `${curr.g.date || ''} • ${curr.g.vendor || ''}`;
+        document.getElementById('kpi-low-price').innerHTML = `&#8377;${formatNum(low.rate)}`;
+        document.getElementById('kpi-low-price-sub').textContent = `${low.g.date || low.g.fy}${low.g.vendor ? ' • ' + low.g.vendor : ''}`;
+        document.getElementById('kpi-low-price-sub').title = `${low.g.date || ''} • ${low.g.vendor || ''}`;
+      } else {
+        document.getElementById('kpi-curr-price').textContent = '-';
+        document.getElementById('kpi-curr-price-sub').textContent = 'No GRN rate';
+        document.getElementById('kpi-low-price').textContent = '-';
+        document.getElementById('kpi-low-price-sub').textContent = 'No GRN rate';
+      }
 
       // Link Indents <-> GRNs by Material Code: match GRN No first, then PO No
       let matchedLinkCount = 0;
@@ -1777,6 +1880,9 @@
       if (activePage === 'costing') {
         renderCostingModule();
       }
+      if (activePage === 'lookup') {
+        renderLookupView();
+      }
     }
 
     function buildGasUrl(baseUrl, paramsObj) {
@@ -1925,11 +2031,14 @@
     const navMaterialsBtn = document.getElementById('nav-materials');
     const navPersonBtn = document.getElementById('nav-issues-person');
     const navCostingBtn = document.getElementById('nav-costing');
+    const navLookupBtn = document.getElementById('nav-lookup');
     const materialSearchBar = document.getElementById('material-search-bar');
     const personSearchBar = document.getElementById('person-search-bar');
     const costingSearchBar = document.getElementById('costing-search-bar');
+    const lookupSearchBar = document.getElementById('lookup-search-bar');
     const issuePersonView = document.getElementById('issue-person-view');
     const costingView = document.getElementById('costing-view');
+    const lookupView = document.getElementById('lookup-view');
     const inputPerson = document.getElementById('input-person');
     const dropdownPerson = document.getElementById('dropdown-person');
     const clearPersonBtn = document.getElementById('clear-person');
@@ -1941,21 +2050,25 @@
       const isMat = page === 'materials';
       const isPer = page === 'issues-person';
       const isCost = page === 'costing';
+      const isLook = page === 'lookup';
       const activeCls = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition';
       const idleCls = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
 
       navMaterialsBtn.className = isMat ? activeCls : idleCls;
       navPersonBtn.className = isPer ? activeCls : idleCls;
       navCostingBtn.className = isCost ? activeCls : idleCls;
+      navLookupBtn.className = isLook ? activeCls : idleCls;
 
       materialSearchBar.classList.toggle('hidden', !isMat);
       personSearchBar.classList.toggle('hidden', !isPer);
       costingSearchBar.classList.toggle('hidden', !isCost);
+      lookupSearchBar.classList.toggle('hidden', !isLook);
 
       document.getElementById('item-detail-view').classList.add('hidden');
       document.getElementById('home-overview-view').classList.add('hidden');
       issuePersonView.classList.add('hidden');
       costingView.classList.add('hidden');
+      lookupView.classList.add('hidden');
 
       if (isMat) {
         if (selectedItemCode) {
@@ -1969,12 +2082,16 @@
       } else if (isCost) {
         costingView.classList.remove('hidden');
         renderCostingModule();
+      } else if (isLook) {
+        lookupView.classList.remove('hidden');
+        renderLookupView();
       }
     }
 
     navMaterialsBtn.addEventListener('click', () => switchPage('materials'));
     navPersonBtn.addEventListener('click', () => switchPage('issues-person'));
     navCostingBtn.addEventListener('click', () => switchPage('costing'));
+    navLookupBtn.addEventListener('click', () => switchPage('lookup'));
 
     function getPeopleIndex() {
       const map = new Map();
@@ -3343,6 +3460,660 @@
       document.getElementById('rent-close').value = '';
       renderEquipmentModalTable();
       renderCostingModule();
+    });
+
+    // =========================================================================
+    // 8D. PO / GRN / MULTI-VENDOR LOOKUP TAB + VENDOR EXCEL EXPORT
+    // =========================================================================
+    let lookupMode = 'empty'; // 'empty' | 'po' | 'grn' | 'vendor'
+    let lookupSelectedPo = null;
+    let lookupSelectedGrn = null; // { grnNo, fyBucket }
+    let lookupSelectedVendors = []; // array of vendor names
+
+    const inpLookupPo = document.getElementById('input-lookup-po');
+    const ddLookupPo = document.getElementById('dropdown-lookup-po');
+    const clrLookupPo = document.getElementById('clear-lookup-po');
+
+    const inpLookupGrn = document.getElementById('input-lookup-grn');
+    const ddLookupGrn = document.getElementById('dropdown-lookup-grn');
+    const clrLookupGrn = document.getElementById('clear-lookup-grn');
+
+    const inpLookupVendor = document.getElementById('input-lookup-vendor');
+    const ddLookupVendor = document.getElementById('dropdown-lookup-vendor');
+    const clrLookupVendor = document.getElementById('clear-lookup-vendor');
+
+    const selLookupFy = document.getElementById('lookup-fy-select');
+    const selectedVendorsBar = document.getElementById('selected-vendors-bar');
+    const selectedVendorsChips = document.getElementById('selected-vendors-chips');
+
+    function matchesFyFilter(fyOrTab, dateStr) {
+      const f = selLookupFy.value;
+      if (f === 'ALL') return true;
+      return inferFyBucket(fyOrTab, dateStr) === f;
+    }
+
+    function getItemStockValue(code) {
+      const cNorm = normCode(code);
+      const rows = DB.stock.filter(r => normCode(r.code) === cNorm);
+      if (!rows.length) return null;
+      return rows.reduce((s, r) => s + (Number(r.closing) || 0), 0);
+    }
+
+    function getItemPriceStats(code) {
+      const cNorm = normCode(code);
+      const priced = DB.grns
+        .filter(g => normCode(g.code) === cNorm && (Number(g.rate) || 0) > 0)
+        .map((g, idx) => ({ rate: Number(g.rate), ts: parseDateTs(g.date), idx, vendor: g.vendor, date: g.date }));
+      if (!priced.length) return { current: 0, lowest: 0 };
+      const latest = [...priced].sort((a, b) => (b.ts - a.ts) || (b.idx - a.idx))[0];
+      const low = [...priced].sort((a, b) => a.rate - b.rate)[0];
+      return { current: latest.rate, lowest: low.rate };
+    }
+
+    function findMatchingIndentsForGrn(g) {
+      const cNorm = normCode(g.code);
+      const gFy = inferFyBucket(g.fy, g.date);
+      const gNo = String(g.grnNo || '').trim().toUpperCase();
+      const gPoTokens = [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)];
+
+      const sameCode = DB.indents.filter(ind => normCode(ind.code) === cNorm);
+      let matched = [];
+      if (gNo) {
+        matched = sameCode.filter(ind => inferFyBucket(ind.tab, ind.date) === gFy && extractTokens(ind.grnNo, false).includes(gNo));
+      }
+      if (!matched.length && gPoTokens.length) {
+        matched = sameCode.filter(ind => extractTokens(ind.poNo, true).some(tp => gPoTokens.includes(tp)));
+      }
+      return matched;
+    }
+
+    // --- PO Autocomplete ---
+    function getPoIndex() {
+      const map = new Map();
+      DB.indents.forEach(ind => {
+        if (!matchesFyFilter(ind.tab, ind.date)) return;
+        extractTokens(ind.poNo, false).forEach(tok => {
+          const clean = tok.replace(/^T-/, '');
+          if (!clean || !/\d/.test(clean)) return;
+          if (!map.has(clean)) map.set(clean, { po: tok, clean, indCount: 0, grnCount: 0, vendors: new Set(), fy: inferFyBucket(ind.tab, ind.date) });
+          map.get(clean).indCount++;
+        });
+      });
+      DB.grns.forEach(g => {
+        if (!matchesFyFilter(g.fy, g.date)) return;
+        [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)].forEach(clean => {
+          if (!clean || !/\d/.test(clean)) return;
+          if (!map.has(clean)) map.set(clean, { po: clean, clean, indCount: 0, grnCount: 0, vendors: new Set(), fy: inferFyBucket(g.fy, g.date) });
+          const entry = map.get(clean);
+          entry.grnCount++;
+          if (g.vendor) entry.vendors.add(g.vendor);
+        });
+      });
+      return Array.from(map.values());
+    }
+
+    inpLookupPo.addEventListener('input', () => {
+      const q = inpLookupPo.value.trim().toLowerCase();
+      clrLookupPo.classList.toggle('hidden', !q);
+      ddLookupGrn.classList.add('hidden');
+      ddLookupVendor.classList.add('hidden');
+      if (!q) { ddLookupPo.classList.add('hidden'); return; }
+      const matches = getPoIndex().filter(x => x.po.toLowerCase().includes(q) || x.clean.toLowerCase().includes(q)).slice(0, 25);
+      ddLookupPo.innerHTML = matches.length ? matches.map(x => `
+        <button type="button" data-pick-po="${escapeHtml(x.clean)}" class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-mono-code font-bold text-indigo-700">${highlightText(x.po, inpLookupPo.value)}</div>
+            <div class="text-[11px] text-slate-500 truncate max-w-[200px]">${escapeHtml([...x.vendors].slice(0, 2).join(', ') || 'Indent PO')}</div>
+          </div>
+          <div class="text-right text-[10px] text-slate-500 shrink-0">
+            <div>${x.indCount} indent(s)</div>
+            <div>${x.grnCount} GRN(s)</div>
+          </div>
+        </button>
+      `).join('') : `<div class="p-3 text-xs text-slate-500">No PO matching "${escapeHtml(inpLookupPo.value)}".</div>`;
+      ddLookupPo.classList.remove('hidden');
+    });
+
+    ddLookupPo.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-po]');
+      if (!btn) return;
+      lookupSelectedPo = btn.getAttribute('data-pick-po');
+      lookupMode = 'po';
+      inpLookupPo.value = lookupSelectedPo;
+      clrLookupPo.classList.remove('hidden');
+      ddLookupPo.classList.add('hidden');
+      renderLookupView();
+    });
+
+    // --- GRN Autocomplete ---
+    function getGrnIndex() {
+      const map = new Map();
+      DB.grns.forEach(g => {
+        if (!matchesFyFilter(g.fy, g.date)) return;
+        const gNo = String(g.grnNo || '').trim();
+        if (!gNo) return;
+        const fy = inferFyBucket(g.fy, g.date);
+        const key = `${fy}__${gNo.toUpperCase()}`;
+        if (!map.has(key)) map.set(key, { grnNo: gNo, fyBucket: fy, fyLabel: g.fy, date: g.date, vendor: g.vendor, items: 0 });
+        map.get(key).items++;
+      });
+      return Array.from(map.values()).sort((a, b) => parseDateTs(b.date) - parseDateTs(a.date));
+    }
+
+    inpLookupGrn.addEventListener('input', () => {
+      const q = inpLookupGrn.value.trim().toLowerCase();
+      clrLookupGrn.classList.toggle('hidden', !q);
+      ddLookupPo.classList.add('hidden');
+      ddLookupVendor.classList.add('hidden');
+      if (!q) { ddLookupGrn.classList.add('hidden'); return; }
+      const matches = getGrnIndex().filter(x => x.grnNo.toLowerCase().includes(q)).slice(0, 25);
+      ddLookupGrn.innerHTML = matches.length ? matches.map(x => `
+        <button type="button" data-pick-grn="${escapeHtml(x.grnNo)}" data-pick-fy="${escapeHtml(x.fyBucket)}" class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-mono-code font-bold text-indigo-700">GRN #${highlightText(x.grnNo, inpLookupGrn.value)} <span class="font-normal text-slate-400">(${escapeHtml(x.fyLabel)})</span></div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(x.vendor || '-')}</div>
+          </div>
+          <div class="text-right text-[10px] text-slate-500 shrink-0">
+            <div>${escapeHtml(x.date || '-')}</div>
+            <div>${x.items} item(s)</div>
+          </div>
+        </button>
+      `).join('') : `<div class="p-3 text-xs text-slate-500">No GRN matching "${escapeHtml(inpLookupGrn.value)}".</div>`;
+      ddLookupGrn.classList.remove('hidden');
+    });
+
+    ddLookupGrn.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-grn]');
+      if (!btn) return;
+      lookupSelectedGrn = { grnNo: btn.getAttribute('data-pick-grn'), fyBucket: btn.getAttribute('data-pick-fy') };
+      lookupMode = 'grn';
+      inpLookupGrn.value = `GRN #${lookupSelectedGrn.grnNo}`;
+      clrLookupGrn.classList.remove('hidden');
+      ddLookupGrn.classList.add('hidden');
+      renderLookupView();
+    });
+
+    // --- Vendor Multi-Select Autocomplete ---
+    function getVendorIndex() {
+      const map = new Map();
+      DB.grns.forEach(g => {
+        if (!matchesFyFilter(g.fy, g.date)) return;
+        const v = String(g.vendor || '').trim();
+        if (!v) return;
+        const key = v.toUpperCase();
+        if (!map.has(key)) map.set(key, { name: v, count: 0, codes: new Set() });
+        const e = map.get(key);
+        e.count++;
+        if (g.code) e.codes.add(normCode(g.code));
+      });
+      return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    }
+
+    function renderVendorChips() {
+      if (!lookupSelectedVendors.length) {
+        selectedVendorsBar.classList.add('hidden');
+        selectedVendorsBar.classList.remove('flex');
+        selectedVendorsChips.innerHTML = '';
+        return;
+      }
+      selectedVendorsBar.classList.remove('hidden');
+      selectedVendorsBar.classList.add('flex');
+      selectedVendorsChips.innerHTML = `<span class="text-[11px] font-semibold text-slate-500 mr-1">Selected Vendors:</span>` +
+        lookupSelectedVendors.map(v => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+            ${escapeHtml(v)}
+            <button type="button" data-rm-vendor="${escapeHtml(v)}" class="text-indigo-500 hover:text-rose-600 font-bold leading-none">&times;</button>
+          </span>
+        `).join('');
+      selectedVendorsChips.querySelectorAll('[data-rm-vendor]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-rm-vendor').toUpperCase();
+          lookupSelectedVendors = lookupSelectedVendors.filter(x => x.toUpperCase() !== target);
+          renderVendorChips();
+          if (!lookupSelectedVendors.length && lookupMode === 'vendor') lookupMode = 'empty';
+          renderLookupView();
+        });
+      });
+    }
+
+    inpLookupVendor.addEventListener('input', () => {
+      const q = inpLookupVendor.value.trim().toLowerCase();
+      clrLookupVendor.classList.toggle('hidden', !q);
+      ddLookupPo.classList.add('hidden');
+      ddLookupGrn.classList.add('hidden');
+      if (!q) { ddLookupVendor.classList.add('hidden'); return; }
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const matches = getVendorIndex().filter(v => tokens.every(t => v.name.toLowerCase().includes(t))).slice(0, 25);
+      ddLookupVendor.innerHTML = matches.length ? matches.map(v => {
+        const picked = lookupSelectedVendors.some(x => x.toUpperCase() === v.name.toUpperCase());
+        return `
+          <button type="button" data-pick-vendor="${escapeHtml(v.name)}" class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-900 truncate">${highlightText(v.name, inpLookupVendor.value)}</div>
+              <div class="text-[11px] text-slate-500">${v.codes.size} distinct item(s)</div>
+            </div>
+            <div class="shrink-0 text-right">
+              <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${picked ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${picked ? 'Added' : v.count + ' GRNs'}</span>
+            </div>
+          </button>
+        `;
+      }).join('') : `<div class="p-3 text-xs text-slate-500">No vendor matching "${escapeHtml(inpLookupVendor.value)}".</div>`;
+      ddLookupVendor.classList.remove('hidden');
+    });
+
+    ddLookupVendor.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-vendor]');
+      if (!btn) return;
+      const vName = btn.getAttribute('data-pick-vendor');
+      if (!lookupSelectedVendors.some(x => x.toUpperCase() === vName.toUpperCase())) {
+        lookupSelectedVendors.push(vName);
+      }
+      lookupMode = 'vendor';
+      inpLookupVendor.value = '';
+      clrLookupVendor.classList.add('hidden');
+      ddLookupVendor.classList.add('hidden');
+      renderVendorChips();
+      renderLookupView();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#input-lookup-po') && !e.target.closest('#dropdown-lookup-po')) ddLookupPo.classList.add('hidden');
+      if (!e.target.closest('#input-lookup-grn') && !e.target.closest('#dropdown-lookup-grn')) ddLookupGrn.classList.add('hidden');
+      if (!e.target.closest('#input-lookup-vendor') && !e.target.closest('#dropdown-lookup-vendor')) ddLookupVendor.classList.add('hidden');
+    });
+
+    function resetLookupPage() {
+      lookupMode = 'empty';
+      lookupSelectedPo = null;
+      lookupSelectedGrn = null;
+      lookupSelectedVendors = [];
+      inpLookupPo.value = '';
+      inpLookupGrn.value = '';
+      inpLookupVendor.value = '';
+      clrLookupPo.classList.add('hidden');
+      clrLookupGrn.classList.add('hidden');
+      clrLookupVendor.classList.add('hidden');
+      selLookupFy.value = 'ALL';
+      renderVendorChips();
+      renderLookupView();
+    }
+
+    clrLookupPo.addEventListener('click', () => { inpLookupPo.value = ''; clrLookupPo.classList.add('hidden'); ddLookupPo.classList.add('hidden'); });
+    clrLookupGrn.addEventListener('click', () => { inpLookupGrn.value = ''; clrLookupGrn.classList.add('hidden'); ddLookupGrn.classList.add('hidden'); });
+    clrLookupVendor.addEventListener('click', () => { inpLookupVendor.value = ''; clrLookupVendor.classList.add('hidden'); ddLookupVendor.classList.add('hidden'); });
+    document.getElementById('btn-reset-lookup').addEventListener('click', resetLookupPage);
+    selLookupFy.addEventListener('change', renderLookupView);
+
+    function renderLookupView() {
+      const container = document.getElementById('lookup-results-container');
+      if (lookupMode === 'po' && lookupSelectedPo) {
+        container.innerHTML = renderPoLookupHtml(lookupSelectedPo);
+      } else if (lookupMode === 'grn' && lookupSelectedGrn) {
+        container.innerHTML = renderGrnLookupHtml(lookupSelectedGrn);
+      } else if (lookupMode === 'vendor' && lookupSelectedVendors.length) {
+        container.innerHTML = renderVendorLookupHtml(lookupSelectedVendors);
+      } else {
+        const vendors = getVendorIndex().slice(0, 15);
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+              <h2 class="text-base font-bold text-slate-900">PO, GRN &amp; Multi-Vendor Lookup</h2>
+              <p class="text-xs text-slate-500">Use the 4 placeholders above to search by <strong>PO No.</strong>, <strong>GRN No.</strong>, or select <strong>one or multiple Vendors</strong> (with Excel export), or click a top vendor below.</p>
+            </div>
+            <div class="p-4 flex flex-wrap gap-2">
+              ${vendors.map(v => `
+                <button type="button" data-quick-vendor="${escapeHtml(v.name)}" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 transition">
+                  ${escapeHtml(v.name)} <span class="text-[10px] text-slate-400 ml-1">(${v.count})</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        container.querySelectorAll('[data-quick-vendor]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const vName = btn.getAttribute('data-quick-vendor');
+            if (!lookupSelectedVendors.some(x => x.toUpperCase() === vName.toUpperCase())) lookupSelectedVendors.push(vName);
+            lookupMode = 'vendor';
+            renderVendorChips();
+            renderLookupView();
+          });
+        });
+        return;
+      }
+
+      container.querySelectorAll('[data-jump-item]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchPage('materials');
+          selectMaterial(btn.getAttribute('data-jump-item'));
+        });
+      });
+    }
+
+    function renderPoLookupHtml(poKey) {
+      const poNorm = String(poKey || '').trim().toUpperCase();
+      const matchedIndents = DB.indents.filter(ind => matchesFyFilter(ind.tab, ind.date) && extractTokens(ind.poNo, true).includes(poNorm));
+      const matchedGrns = DB.grns.filter(g => matchesFyFilter(g.fy, g.date) && ([...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)].includes(poNorm)));
+
+      const sampleFy = matchedGrns[0] ? inferFyBucket(matchedGrns[0].fy, matchedGrns[0].date) : (matchedIndents[0] ? inferFyBucket(matchedIndents[0].tab, matchedIndents[0].date) : '2627');
+      const poLinkHtml = renderPoLinksHtml(poNorm, sampleFy);
+      const vendors = [...new Set(matchedGrns.map(g => g.vendor).filter(Boolean))];
+      const totalIndQty = matchedIndents.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+      const totalGrnQty = matchedGrns.reduce((s, r) => s + (Number(r.recdQty) || Number(r.qty) || 0), 0);
+
+      // Build unified item rows for this PO (merging Indents + GRNs by Material Code)
+      const codes = [...new Set([...matchedIndents.map(r => normCode(r.code)), ...matchedGrns.map(r => normCode(r.code))])];
+      const rowsHtml = codes.map(code => {
+        const inds = matchedIndents.filter(r => normCode(r.code) === code);
+        const grns = matchedGrns.filter(r => normCode(r.code) === code);
+        const desc = (inds[0] && inds[0].desc) || (grns[0] && grns[0].desc) || '';
+        const uom = (inds[0] && inds[0].uom) || (grns[0] && grns[0].uom) || '';
+        const indQty = inds.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+        const recdQty = grns.reduce((s, r) => s + (Number(r.recdQty) || Number(r.qty) || 0), 0);
+        const indSummary = inds.length
+          ? inds.map(i => `<div class="font-mono-code font-semibold">#${escapeHtml(i.indentNo)} <span class="font-normal text-slate-400">(${escapeHtml(i.date)})</span></div>`).join('')
+          : '<span class="text-slate-400">-</span>';
+        const grnSummary = grns.length
+          ? grns.map(g => {
+              const gFy = inferFyBucket(g.fy, g.date);
+              const gUrl = getGrnPdfUrl(g.grnNo, gFy);
+              const lbl = `GRN #${escapeHtml(g.grnNo)} (${escapeHtml(g.date)})`;
+              return gUrl
+                ? `<a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="inline-block font-mono-code bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded mr-1 mb-0.5 underline font-semibold">${lbl} &nearr;</a>`
+                : `<span class="inline-block font-mono-code bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded mr-1 mb-0.5">${lbl}</span>`;
+            }).join('')
+          : '<span class="text-slate-400">Pending GRN</span>';
+        const vList = [...new Set(grns.map(g => g.vendor).filter(Boolean))].join(', ') || '-';
+        const rate = grns[0] && grns[0].rate ? `&#8377;${formatNum(grns[0].rate)}` : '-';
+        const status = inds[0] ? statusBadge(inds[0].status) : (grns.length ? statusBadge('Received') : statusBadge('Pending'));
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3">${indSummary}</td>
+            <td class="py-2.5 px-3 font-mono-code">${renderPoLinksHtml(inds[0]?.poNo || poNorm, sampleFy)}</td>
+            <td class="py-2.5 px-3">
+              <button type="button" data-jump-item="${escapeHtml(code)}" class="font-mono-code text-indigo-700 hover:underline font-semibold">${escapeHtml(code)}</button>
+              <div class="text-[11px] text-slate-600">${escapeHtml(desc)}</div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-semibold">${indQty ? formatNum(indQty) + ' ' + escapeHtml(uom) : '-'}</td>
+            <td class="py-2.5 px-3">${grnSummary}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-indigo-700">${recdQty ? formatNum(recdQty) + ' ' + escapeHtml(uom) : '-'}</td>
+            <td class="py-2.5 px-3">${escapeHtml(vList)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-code">${rate}</td>
+            <td class="py-2.5 px-3">${status}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Purchase Order Details</div>
+              <h2 class="text-xl font-bold text-slate-900 mt-0.5 font-mono-code">PO #${poLinkHtml}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Vendor(s): <strong class="text-slate-700">${escapeHtml(vendors.join(', ') || 'Not yet received in GRN')}</strong></p>
+            </div>
+            <div class="flex gap-3 text-xs">
+              <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200"><div class="text-[10px] text-blue-700 font-semibold uppercase">Indents</div><div class="font-bold text-blue-900">${matchedIndents.length} (${formatNum(totalIndQty)})</div></div>
+              <div class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-[10px] text-indigo-700 font-semibold uppercase">GRN Recd</div><div class="font-bold text-indigo-900">${matchedGrns.length} (${formatNum(totalGrnQty)})</div></div>
+            </div>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-semibold">Indent No / Date</th>
+                  <th class="py-2.5 px-3 font-semibold">PO No (PDF)</th>
+                  <th class="py-2.5 px-3 font-semibold">Item Code &amp; Description</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">Qty Indented</th>
+                  <th class="py-2.5 px-3 font-semibold">Linked GRN(s) (PDF)</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">GRN Recd Qty</th>
+                  <th class="py-2.5 px-3 font-semibold">Vendor</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">Unit Rate</th>
+                  <th class="py-2.5 px-3 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rowsHtml || `<tr><td colspan="9" class="py-6 text-center text-slate-400">No items found for PO #${escapeHtml(poKey)}.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGrnLookupHtml(sel) {
+      const gNoNorm = String(sel.grnNo || '').trim().toUpperCase();
+      const rows = DB.grns.filter(g => String(g.grnNo || '').trim().toUpperCase() === gNoNorm && inferFyBucket(g.fy, g.date) === sel.fyBucket);
+      const first = rows[0] || {};
+      const grnPdfLink = renderGrnRefLinksHtml(sel.grnNo, sel.fyBucket);
+      const tallyPos = [...new Set(rows.map(r => r.tallyPo).filter(Boolean))];
+      const sapPos = [...new Set(rows.map(r => r.sapPo).filter(Boolean))];
+      const totalAmt = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+      const rowsHtml = rows.map(r => {
+        const indMatches = findMatchingIndentsForGrn(r);
+        const indStr = indMatches.length ? indMatches.map(i => `#${escapeHtml(i.indentNo)}`).join(', ') : '-';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3">
+              <button type="button" data-jump-item="${escapeHtml(r.code)}" class="font-mono-code text-indigo-700 hover:underline font-semibold">${escapeHtml(r.code)}</button>
+            </td>
+            <td class="py-2.5 px-3">${escapeHtml(r.desc)}</td>
+            <td class="py-2.5 px-3">${escapeHtml(r.uom)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold">${formatNum(r.qty)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-indigo-700">${formatNum(r.recdQty ?? r.qty)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-code">${r.rate ? '&#8377;' + formatNum(r.rate) : '-'}</td>
+            <td class="py-2.5 px-3 text-right font-mono-code font-semibold">${r.amount ? '&#8377;' + formatNum(r.amount) : '-'}</td>
+            <td class="py-2.5 px-3 font-mono-code">${renderPoLinksHtml(r.tallyPo, sel.fyBucket, 'tally')}</td>
+            <td class="py-2.5 px-3 font-mono-code">${renderPoLinksHtml(r.sapPo, sel.fyBucket, 'sap')}</td>
+            <td class="py-2.5 px-3 font-mono-code">${indStr}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">${escapeHtml(first.fy || 'GRN')} &bull; ${escapeHtml(first.date || '-')}</div>
+              <h2 class="text-xl font-bold text-slate-900 mt-0.5 font-mono-code">GRN #${grnPdfLink}</h2>
+              <p class="text-xs text-slate-600 mt-1">
+                Vendor: <strong>${escapeHtml(first.vendor || '-')}</strong> &bull;
+                Invoice/Challan: <strong class="font-mono-code">${escapeHtml(first.invoiceNo || '-')}</strong>
+              </p>
+              <div class="text-xs text-slate-600 mt-1 flex flex-wrap gap-3">
+                <span>Tally PO: <strong class="font-mono-code">${tallyPos.length ? tallyPos.map(p => renderPoLinksHtml(p, sel.fyBucket, 'tally')).join(', ') : '-'}</strong></span>
+                <span>SAP PO: <strong class="font-mono-code">${sapPos.length ? sapPos.map(p => renderPoLinksHtml(p, sel.fyBucket, 'sap')).join(', ') : '-'}</strong></span>
+              </div>
+            </div>
+            <div class="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-right">
+              <div class="text-[10px] font-semibold uppercase text-emerald-700">GRN Total Value</div>
+              <div class="text-lg font-bold text-emerald-900 font-mono-code">${fmtRupee(totalAmt)}</div>
+            </div>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-semibold">Item Code</th>
+                  <th class="py-2.5 px-3 font-semibold">Item Description</th>
+                  <th class="py-2.5 px-3 font-semibold">UOM</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">QTY</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">Recd Qty</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">Unit Rate</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">Amount After Tax</th>
+                  <th class="py-2.5 px-3 font-semibold">Tally PO (PDF)</th>
+                  <th class="py-2.5 px-3 font-semibold">SAP PO (PDF)</th>
+                  <th class="py-2.5 px-3 font-semibold">Linked Indent</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rowsHtml || `<tr><td colspan="10" class="py-6 text-center text-slate-400">No items found for GRN #${escapeHtml(sel.grnNo)}.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildVendorReportData(vendorList) {
+      const vSet = new Set(vendorList.map(v => v.toUpperCase()));
+      const rows = DB.grns
+        .filter(g => vSet.has(String(g.vendor || '').trim().toUpperCase()) && matchesFyFilter(g.fy, g.date))
+        .sort((a, b) => parseDateTs(b.date) - parseDateTs(a.date));
+
+      // Compute lowest price received from each vendor per item
+      const vendorLowestMap = new Map();
+      rows.forEach(g => {
+        const key = `${String(g.vendor || '').trim().toUpperCase()}__${normCode(g.code)}`;
+        const rate = Number(g.rate) || 0;
+        if (rate > 0) {
+          if (!vendorLowestMap.has(key) || rate < vendorLowestMap.get(key)) {
+            vendorLowestMap.set(key, rate);
+          }
+        }
+      });
+
+      return rows.map(g => {
+        const code = normCode(g.code);
+        const gFy = inferFyBucket(g.fy, g.date);
+        const indMatches = findMatchingIndentsForGrn(g);
+        const indNos = [...new Set(indMatches.map(i => i.indentNo).filter(Boolean))].join(', ');
+        const stockVal = getItemStockValue(code);
+        const priceStats = getItemPriceStats(code);
+        const vLow = vendorLowestMap.get(`${String(g.vendor || '').trim().toUpperCase()}__${code}`) || 0;
+        return {
+          ...g,
+          gFy,
+          indNos,
+          currentStock: stockVal,
+          currentPrice: priceStats.current,
+          allTimeLowest: priceStats.lowest,
+          vendorLowest: vLow
+        };
+      });
+    }
+
+    function renderVendorLookupHtml(vendorList) {
+      const enriched = buildVendorReportData(vendorList);
+      const distinctCodes = new Set(enriched.map(r => normCode(r.code)));
+      const totalAmt = enriched.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+      const rowsHtml = enriched.slice(0, 500).map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-2.5 font-medium text-slate-800">${escapeHtml(r.vendor)}</td>
+          <td class="py-2 px-2.5 whitespace-nowrap">
+            <button type="button" data-jump-item="${escapeHtml(r.code)}" class="font-mono-code text-indigo-700 hover:underline font-semibold">${escapeHtml(r.code)}</button>
+            <div class="text-[11px] text-slate-600 truncate max-w-[210px]" title="${escapeHtml(r.desc)}">${escapeHtml(r.desc)}</div>
+          </td>
+          <td class="py-2 px-2.5 font-mono-code whitespace-nowrap">
+            <div>${renderGrnRefLinksHtml(r.grnNo, r.gFy)} <span class="text-[10px] text-slate-400">(${escapeHtml(r.fy)})</span></div>
+            <div class="text-[10px] text-slate-500">${escapeHtml(r.date || '-')}</div>
+          </td>
+          <td class="py-2 px-2.5 font-mono-code whitespace-nowrap">
+            ${r.tallyPo ? `<div>T: ${renderPoLinksHtml(r.tallyPo, r.gFy, 'tally')}</div>` : ''}
+            ${r.sapPo ? `<div>S: ${renderPoLinksHtml(r.sapPo, r.gFy, 'sap')}</div>` : ''}
+            ${(!r.tallyPo && !r.sapPo) ? '-' : ''}
+          </td>
+          <td class="py-2 px-2.5 font-mono-code">${escapeHtml(r.indNos || '-')}</td>
+          <td class="py-2 px-2.5 text-right font-semibold">${formatNum(r.recdQty ?? r.qty)} ${escapeHtml(r.uom)}</td>
+          <td class="py-2 px-2.5 text-right font-mono-code">${r.rate ? '&#8377;' + formatNum(r.rate) : '-'}</td>
+          <td class="py-2 px-2.5 text-right font-mono-code font-semibold text-emerald-700">${r.currentStock !== null ? formatNum(r.currentStock) + ' ' + escapeHtml(r.uom) : '-'}</td>
+          <td class="py-2 px-2.5 text-right font-mono-code text-violet-700">${r.currentPrice ? '&#8377;' + formatNum(r.currentPrice) : '-'}</td>
+          <td class="py-2 px-2.5 text-right font-mono-code font-semibold text-teal-700">${r.vendorLowest ? '&#8377;' + formatNum(r.vendorLowest) : '-'}</td>
+        </tr>
+      `).join('');
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Vendor Supply Ledger (${vendorList.length} Vendor${vendorList.length > 1 ? 's' : ''})</div>
+              <h2 class="text-base font-bold text-slate-900 mt-0.5">${escapeHtml(vendorList.join(' • '))}</h2>
+            </div>
+            <div class="flex flex-wrap gap-3 text-xs">
+              <div class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-[10px] text-indigo-700 font-semibold uppercase">GRN Entries</div><div class="font-bold text-indigo-900">${enriched.length}</div></div>
+              <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200"><div class="text-[10px] text-blue-700 font-semibold uppercase">Unique Items</div><div class="font-bold text-blue-900">${distinctCodes.size}</div></div>
+              <div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-700 font-semibold uppercase">Total Amount</div><div class="font-bold text-emerald-900 font-mono-code">${fmtRupee(totalAmt)}</div></div>
+            </div>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-2.5 font-semibold">Vendor</th>
+                  <th class="py-2.5 px-2.5 font-semibold">Item Code &amp; Description</th>
+                  <th class="py-2.5 px-2.5 font-semibold">GRN Details</th>
+                  <th class="py-2.5 px-2.5 font-semibold">PO Details</th>
+                  <th class="py-2.5 px-2.5 font-semibold">Indent No</th>
+                  <th class="py-2.5 px-2.5 font-semibold text-right">Recd Qty</th>
+                  <th class="py-2.5 px-2.5 font-semibold text-right">GRN Rate</th>
+                  <th class="py-2.5 px-2.5 font-semibold text-right">Current Stock</th>
+                  <th class="py-2.5 px-2.5 font-semibold text-right">Current Price</th>
+                  <th class="py-2.5 px-2.5 font-semibold text-right">Lowest (Vendor)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rowsHtml || `<tr><td colspan="10" class="py-6 text-center text-slate-400">No GRN entries found for selected vendor(s).</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+          ${enriched.length > 500 ? `<div class="px-4 py-2 text-[11px] text-slate-500 bg-slate-50 border-t border-slate-200">Showing first 500 of ${enriched.length} rows. Click <strong>Download Vendor Excel (.xlsx)</strong> to export all ${enriched.length} rows.</div>` : ''}
+        </div>
+      `;
+    }
+
+    document.getElementById('btn-download-vendor-xlsx').addEventListener('click', () => {
+      if (typeof XLSX === 'undefined' || !lookupSelectedVendors.length) return;
+      const enriched = buildVendorReportData(lookupSelectedVendors);
+      const wb = XLSX.utils.book_new();
+
+      const detailAoa = [
+        ['SL NO', 'VENDOR NAME', 'FY SHEET', 'GRN NO', 'GRN DATE', 'TALLY PO', 'SAP PO', 'INDENT NO', 'INVOICE / CHALLAN', 'ITEM CODE', 'ITEM DESCRIPTION', 'UOM', 'QTY', 'RECD QTY', 'GRN UNIT RATE', 'AMOUNT AFTER TAX', 'CURRENT STOCK', 'CURRENT PRICE', 'LOWEST PRICE (VENDOR)', 'ALL-TIME LOWEST PRICE']
+      ];
+      enriched.forEach((r, idx) => {
+        detailAoa.push([
+          idx + 1, r.vendor, r.fy, r.grnNo, r.date, r.tallyPo || '', r.sapPo || '', r.indNos || '', r.invoiceNo || '',
+          r.code, r.desc, r.uom, Number(r.qty) || 0, Number(r.recdQty ?? r.qty) || 0, Number(r.rate) || 0,
+          Number(r.amount) || 0, r.currentStock !== null ? r.currentStock : '', r.currentPrice || 0, r.vendorLowest || 0, r.allTimeLowest || 0
+        ]);
+      });
+      const wsDetail = XLSX.utils.aoa_to_sheet(detailAoa);
+      XLSX.utils.book_append_sheet(wb, wsDetail, 'Vendor GRN Details');
+
+      // Item Summary tab per Vendor + Item Code
+      const sumMap = new Map();
+      enriched.forEach(r => {
+        const key = `${String(r.vendor || '').toUpperCase()}__${normCode(r.code)}`;
+        if (!sumMap.has(key)) {
+          sumMap.set(key, {
+            vendor: r.vendor, code: r.code, desc: r.desc, uom: r.uom,
+            totalQty: 0, grnCount: 0, totalAmt: 0,
+            currentStock: r.currentStock, currentPrice: r.currentPrice,
+            vendorLowest: r.vendorLowest, allTimeLowest: r.allTimeLowest
+          });
+        }
+        const entry = sumMap.get(key);
+        entry.totalQty += Number(r.recdQty ?? r.qty) || 0;
+        entry.grnCount++;
+        entry.totalAmt += Number(r.amount) || 0;
+      });
+
+      const sumAoa = [
+        ['SL NO', 'VENDOR NAME', 'ITEM CODE', 'ITEM DESCRIPTION', 'UOM', 'GRN COUNT', 'TOTAL QTY SUPPLIED', 'TOTAL AMOUNT', 'CURRENT STOCK', 'CURRENT PRICE', 'LOWEST PRICE (VENDOR)', 'ALL-TIME LOWEST PRICE']
+      ];
+      Array.from(sumMap.values()).forEach((sRow, idx) => {
+        sumAoa.push([
+          idx + 1, sRow.vendor, sRow.code, sRow.desc, sRow.uom, sRow.grnCount,
+          sRow.totalQty, sRow.totalAmt, sRow.currentStock !== null ? sRow.currentStock : '',
+          sRow.currentPrice || 0, sRow.vendorLowest || 0, sRow.allTimeLowest || 0
+        ]);
+      });
+      const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+      XLSX.utils.book_append_sheet(wb, wsSum, 'Item Price & Stock Summary');
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `VENDOR_REPORT_${stamp}.xlsx`);
     });
 
     // =========================================================================

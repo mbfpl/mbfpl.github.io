@@ -1262,19 +1262,32 @@
       return Boolean(authCreds && String(authCreds.user || '').trim().toLowerCase() === 'admin');
     }
 
+    function canAccessCosting() {
+      if (!authCreds || !authCreds.user) return false;
+      const u = String(authCreds.user).trim().toLowerCase();
+      return u !== 'store' && u !== 'tikeswar';
+    }
+
     function applyRolePermissions() {
       const storeOnly = isStoreRole();
       const adminOnly = isAdminRole();
+      const allowCosting = canAccessCosting();
 
       // 1. Connect Google Sheets button ONLY visible for 'admin'
       const connectBtn = document.getElementById('btn-open-connect');
       connectBtn.classList.toggle('hidden', !adminOnly);
       connectBtn.classList.toggle('inline-flex', adminOnly);
 
-      // 2. For 'store' user: hide Issue by Person nav, Mini Views, Direct Sheet Links, Indent<->GRN Link card, and Detail Ledger Tabs card
+      // 2. Role-based nav & view visibility:
+      //    - 'store': Material Tracker search + top KPI card only
+      //    - 'tikeswar': Material Tracker (full), Issue by Person, and PO / GRN / Vendor (no Costing)
       document.getElementById('nav-issues-person').classList.toggle('hidden', storeOnly);
-      document.getElementById('nav-costing').classList.toggle('hidden', storeOnly);
+      document.getElementById('nav-costing').classList.toggle('hidden', !allowCosting);
       document.getElementById('nav-lookup').classList.toggle('hidden', storeOnly);
+      if (!allowCosting) {
+        document.getElementById('costing-view').classList.add('hidden');
+        if (activePage === 'costing') switchPage('materials');
+      }
       document.getElementById('btn-back-home').classList.toggle('hidden', storeOnly);
       document.getElementById('indent-grn-link-card').classList.toggle('hidden', storeOnly);
       document.getElementById('detail-ledger-card').classList.toggle('hidden', storeOnly);
@@ -2046,6 +2059,7 @@
 
     function switchPage(page) {
       if (isStoreRole() && page !== 'materials') return;
+      if (page === 'costing' && !canAccessCosting()) return;
       activePage = page;
       const isMat = page === 'materials';
       const isPer = page === 'issues-person';
@@ -4122,7 +4136,8 @@
     const LOCAL_USERS = {
       'admin': 'mash@0054',
       'ashish': 'ashish@249',
-      'store': 'store@2020'
+      'store': 'store@2020',
+      'tikeswar': 'itsme@1215'
     };
     let authCreds = null;
 

@@ -1211,29 +1211,46 @@
     function getPoPdfUrl(poToken, fyBucket, poTypeHint) {
       const docs = DB.docLinks || {};
       const raw = String(poToken || '').trim().toUpperCase();
-      const isExplicitTally = raw.startsWith('T-') || raw.startsWith('WO-') || poTypeHint === 'tally';
-      const isExplicitSap = raw.startsWith('SAP') || poTypeHint === 'sap';
-      const m = raw.match(/(\d+)/);
-      if (!m) return null;
-      const numKey = String(m[1]).replace(/^0+/, '') || '0';
+      if (!raw) return null;
+      const hint = String(poTypeHint || '').toLowerCase();
+      const isExplicitTally = raw.startsWith('T-') || raw.startsWith('WO-') || hint.includes('tally');
+      const isExplicitSap = raw.startsWith('SAP') || hint.includes('sap');
+      // Take the LAST numeric group so "PO/26-27/10108" resolves to "10108" (not "26")
+      const allNums = raw.match(/\d+/g);
+      if (!allNums || !allNums.length) return null;
+      const numKey = String(allNums[allNums.length - 1]).replace(/^0+/, '') || '0';
+      const fy = (fyBucket === '2627' || fyBucket === '2526' || fyBucket === '2425')
+        ? fyBucket
+        : (typeof normalizeFyKey === 'function' ? normalizeFyKey(fyBucket) : '');
 
       if (isExplicitSap) {
         return (docs.sapPo && docs.sapPo[numKey]) || null;
       }
       if (isExplicitTally) {
         // Strict FY matching for Tally POs (never cross-link FY 26-27 to FY 25-26)
-        if (fyBucket === '2627') return (docs.tallyPo2627 && docs.tallyPo2627[numKey]) || null;
-        if (fyBucket === '2526') return (docs.tallyPo2526 && docs.tallyPo2526[numKey]) || null;
-        return null;
+        if (fy === '2627') return (docs.tallyPo2627 && docs.tallyPo2627[numKey]) || null;
+        if (fy === '2526') return (docs.tallyPo2526 && docs.tallyPo2526[numKey]) || null;
+        return (docs.tallyPo2627 && docs.tallyPo2627[numKey]) || (docs.tallyPo2526 && docs.tallyPo2526[numKey]) || null;
       }
       // Plain number PO: check that exact FY's Tally PO folder or SAP PO folder
-      if (fyBucket === '2627') {
+      if (fy === '2627') {
         return (docs.tallyPo2627 && docs.tallyPo2627[numKey]) || (docs.sapPo && docs.sapPo[numKey]) || null;
       }
-      if (fyBucket === '2526') {
+      if (fy === '2526') {
         return (docs.tallyPo2526 && docs.tallyPo2526[numKey]) || (docs.sapPo && docs.sapPo[numKey]) || null;
       }
-      return (docs.sapPo && docs.sapPo[numKey]) || null;
+      return (docs.sapPo && docs.sapPo[numKey]) || (docs.tallyPo2627 && docs.tallyPo2627[numKey]) || (docs.tallyPo2526 && docs.tallyPo2526[numKey]) || null;
+    }
+
+    function resolvePoMasterPdfUrl(poRow) {
+      if (!poRow) return '';
+      const rawLink = String(poRow.pdfLink || '').trim();
+      if (/^https?:\/\//i.test(rawLink)) {
+        const idMatch = rawLink.match(/\/d\/([a-zA-Z0-9_-]{10,})/) || rawLink.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+        return (idMatch && idMatch[1]) ? ('https://drive.google.com/file/d/' + idMatch[1] + '/view') : rawLink;
+      }
+      const fy = typeof normalizeFyKey === 'function' ? normalizeFyKey(poRow.fy || poRow.tab) : '2627';
+      return getPoPdfUrl(poRow.corePo || poRow.poNo, fy || '2627', poRow.source) || '';
     }
 
     // Strict FY GRN PDF lookup: ONLY checks the exact Financial Year's GRN folder
@@ -1931,8 +1948,9 @@
                 ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Partial</span>'
                 : '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">GRN Done</span>')
               : '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">No GRN</span>';
+            const pdfUrl = resolvePoMasterPdfUrl(r);
             return [
-              `<button type="button" data-open-po="${escapeHtml(corePo || r.poNo)}" class="font-mono-code text-indigo-700 hover:underline font-semibold text-left">${escapeHtml(r.poNo)}</button>${r.poDate ? ` <span class="text-slate-400">(${escapeHtml(r.poDate)})</span>` : ''}`,
+              `<button type="button" data-open-po="${escapeHtml(corePo || r.poNo)}" class="font-mono-code text-indigo-700 hover:underline font-semibold text-left">${escapeHtml(r.poNo)}</button>${pdfUrl ? ` <a href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-indigo-500 hover:underline font-semibold">PDF &nearr;</a>` : ''}${r.poDate ? ` <span class="text-slate-400">(${escapeHtml(r.poDate)})</span>` : ''}`,
               `<span class="truncate max-w-[130px] inline-block align-bottom" title="${escapeHtml(r.vendorName)}">${escapeHtml(r.vendorName || '-')}</span>`,
               `<div>${r.code ? `<button type="button" data-select-code="${escapeHtml(r.code)}" class="font-mono-code text-indigo-700 hover:underline font-semibold">${escapeHtml(r.code)}</button>` : ''} <span class="text-slate-600">${formatNum(r.qty)} ${escapeHtml(r.uom || '')}</span></div>`,
               r.poGrandTotal ? `&#8377;${formatNum(r.poGrandTotal)}` : '-',
@@ -2592,7 +2610,7 @@
         const authParams = (authCreds && authCreds.user && authCreds.pass)
           ? { user: authCreds.user, pass: authCreds.pass }
           : {};
-        await fetch(buildGasUrl(gasUrl, { action: 'rebuild', key: 'stock', ...authParams }));
+        await fetch(buildGasUrl(gasUrl, { action: 'rebuild', key: 'stock,poMaster,docLinks', ...authParams }));
         await loadLiveData(gasUrl, false);
       } catch (err) {
         setBadge(false, 'Sync Error (Using Cache)');
@@ -4420,7 +4438,7 @@
                     <td class="py-2 px-3 text-right text-indigo-700 font-semibold">${formatNum(r.grnQtyColX)}</td>
                     <td class="py-2 px-3 text-right font-bold text-rose-700">${formatNum(r.pendingQty)} ${escapeHtml(r.uom || '')}</td>
                     <td class="py-2 px-3 text-right font-mono-code">${r.rate ? '&#8377;' + formatNum(r.rate) : '-'}</td>
-                    <td class="py-2 px-3">${r.pdfLink ? `<a href="${escapeHtml(r.pdfLink)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-semibold">Open &nearr;</a>` : '-'}</td>
+                    <td class="py-2 px-3">${(() => { const u = resolvePoMasterPdfUrl(r); return u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-semibold">Open &nearr;</a>` : '-'; })()}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -4515,7 +4533,7 @@
                   <tr class="hover:bg-slate-50 ${r.isClosed ? 'bg-slate-50/70 opacity-75' : ''}">
                     <td class="py-2.5 px-3 whitespace-nowrap">
                       <button type="button" data-pend-open-po="${escapeHtml(r.corePo || r.poNo)}" class="font-mono-code font-bold text-indigo-700 hover:underline">${escapeHtml(r.poNo)}</button>
-                      ${r.pdfLink ? `<a href="${escapeHtml(r.pdfLink)}" target="_blank" rel="noopener noreferrer" class="ml-1 text-[10px] text-indigo-500 hover:underline">PDF &nearr;</a>` : ''}
+                      ${(() => { const u = resolvePoMasterPdfUrl(r); return u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="ml-1 text-[10px] text-indigo-500 hover:underline">PDF &nearr;</a>` : ''; })()}
                       <div class="text-[11px] text-slate-400">${escapeHtml(r.poDate || '-')}</div>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
@@ -4658,7 +4676,7 @@
             'Pending Value (INR)': r.pendingValue,
             'GRN Status': r.hasGrn ? 'Partial GRN' : 'GRN Not Produced',
             'PO Status': r.isClosed ? 'Marked Closed' : 'Open',
-            'PDF Link': r.pdfLink
+            'PDF Link': resolvePoMasterPdfUrl(r)
           }));
           const wb = XLSX.utils.book_new();
           const ws = XLSX.utils.json_to_sheet(sheetRows);
@@ -4986,9 +5004,10 @@
         : (matchedGrns[0] ? inferFyBucket(matchedGrns[0].fy, matchedGrns[0].date) : (matchedIndents[0] ? inferFyBucket(matchedIndents[0].tab, matchedIndents[0].date) : '2627'));
 
       const displayPoNo = pmHead ? pmHead.poNo : poNorm;
-      const poLinkHtml = (pmHead && pmHead.pdfLink)
-        ? `<a href="${escapeHtml(pmHead.pdfLink)}" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">${escapeHtml(displayPoNo)} &nearr;</a>`
-        : renderPoLinksHtml(poCore || poNorm, sampleFy);
+      const resolvedPoPdfUrl = (pmHead ? resolvePoMasterPdfUrl(pmHead) : '') || getPoPdfUrl(poCore || poNorm, sampleFy, pmHead && pmHead.source) || '';
+      const poLinkHtml = resolvedPoPdfUrl
+        ? `<a href="${escapeHtml(resolvedPoPdfUrl)}" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">${escapeHtml(displayPoNo)} &nearr;</a>`
+        : renderPoLinksHtml(poCore || poNorm, sampleFy, pmHead && pmHead.source);
 
       const vendors = [...new Set([
         ...matchedPoMaster.map(p => p.vendorName),

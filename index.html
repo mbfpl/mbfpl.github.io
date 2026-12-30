@@ -2192,6 +2192,7 @@
         poMaster: slices.poMaster || []
       };
       renderMiniViews();
+      if (typeof invalidatePoStatusCache === 'function') invalidatePoStatusCache();
       if (typeof updatePendingPoBadge === 'function') updatePendingPoBadge();
       if (selectedItemCode) selectMaterial(selectedItemCode, false);
       if (activePage === 'issues-person') {
@@ -4134,6 +4135,7 @@
         const json = await res.json();
         if (json && json.ok && json.closedPos && typeof json.closedPos === 'object') {
           closedPosMap = json.closedPos;
+          invalidatePoStatusCache();
           saveClosedPosLocal();
           updatePendingPoBadge();
           if (activePage === 'lookup') renderLookupView();
@@ -4184,72 +4186,142 @@
       return Boolean(closedPosMap[getPoCloseKey(poNo, fy)]);
     }
 
-    function findGrnsForPoMasterRow(poRow) {
-      const core = extractCorePoToken(poRow.poNo);
-      const poFull = String(poRow.poNo || '').trim().toUpperCase();
-      const poFy = normalizeFyKey(poRow.fy || poRow.tab);
-      const poCode = normCode(poRow.code);
-      if (!core) return { poGrns: [], lineGrns: [] };
+    // O(N + M) cached index so tab switches take <20ms instead of minutes
+    let _poStatusCache = null;
+    let pendingVisibleLimit = 100;
+    let pendingFilterTimer = null;
 
-      const poGrns = (DB.grns || []).filter(g => {
-        const gTokens = [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)];
-        const matchedTok = gTokens.some(t => t === core || t === poFull || extractCorePoToken(t) === core);
-        if (!matchedTok) return false;
-        if (poFy) {
-          const gFy = inferFyBucket(g.fy, g.date);
-          if (gFy && gFy !== poFy) return false;
+    function invalidatePoStatusCache() {
+      _poStatusCache = null;
+    }
+
+    function ensurePoStatusCache() {
+      if (_poStatusCache) return _poStatusCache;
+
+      // 1. Single O(M) pass over DB.grns -> index by core PO token
+      const grnsByCore = new Map();
+      const grns = DB.grns || [];
+      for (let i = 0; i < grns.length; i++) {
+        const g = grns[i];
+        const gFy = inferFyBucket(g.fy, g.date);
+        const gCode = normCode(g.code);
+        const gQtyX = Number(g.qty) || 0;
+        const toks = [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)];
+        if (!toks.length) continue;
+        const seenCores = new Set();
+        for (let t = 0; t < toks.length; t++) {
+          const core = extractCorePoToken(toks[t]);
+          if (!core || seenCores.has(core)) continue;
+          seenCores.add(core);
+          let arr = grnsByCore.get(core);
+          if (!arr) { arr = []; grnsByCore.set(core, arr); }
+          arr.push({ g, gFy, gCode, gQtyX });
         }
-        return true;
-      });
+      }
 
-      const lineGrns = poCode
-        ? poGrns.filter(g => normCode(g.code) === poCode)
-        : poGrns;
+      // 2. Single O(N) pass over DB.poMaster using O(1) Map lookups
+      const all = [];
+      const openPendingByCode = new Map();
+      let openPendingCount = 0;
+      const poRows = DB.poMaster || [];
 
-      return { poGrns, lineGrns };
+      for (let i = 0; i < poRows.length; i++) {
+        const poRow = poRows[i];
+        const core = extractCorePoToken(poRow.poNo);
+        const poFy = normalizeFyKey(poRow.fy || poRow.tab);
+        const poCode = normCode(poRow.code);
+        const candidates = core ? (grnsByCore.get(core) || []) : [];
+
+        let hasGrn = false;
+        let grnQtyColX = 0;
+        for (let j = 0; j < candidates.length; j++) {
+          const c = candidates[j];
+          if (poFy && c.gFy && c.gFy !== poFy) continue;
+          hasGrn = true;
+          if (!poCode || c.gCode === poCode) {
+            grnQtyColX += c.gQtyX;
+          }
+        }
+
+        const poQty = Number(poRow.qty) || 0;
+        const pendingQty = Math.max(0, Number((poQty - grnQtyColX).toFixed(4)));
+        const closeKey = getPoCloseKey(poRow.poNo, poRow.fy || poRow.tab);
+        const isClosed = Boolean(closedPosMap[closeKey]);
+        const unitRate = Number(poRow.rate) || 0;
+        const pendingValue = Number((pendingQty * unitRate).toFixed(2));
+
+        const st = {
+          ...poRow,
+          corePo: core,
+          poQty,
+          grnQtyColX,
+          pendingQty,
+          pendingValue,
+          hasGrn,
+          isClosed,
+          closeKey
+        };
+        all.push(st);
+
+        if (pendingQty > 0 && !isClosed) {
+          openPendingCount++;
+          if (poCode) {
+            let list = openPendingByCode.get(poCode);
+            if (!list) { list = []; openPendingByCode.set(poCode, list); }
+            list.push(st);
+          }
+        }
+      }
+
+      _poStatusCache = { all, openPendingByCode, openPendingCount, grnsByCore };
+      return _poStatusCache;
     }
 
     function computeSinglePoLineStatus(poRow) {
-      const { poGrns, lineGrns } = findGrnsForPoMasterRow(poRow);
+      const cache = ensurePoStatusCache();
+      const core = extractCorePoToken(poRow.poNo);
+      const poFy = normalizeFyKey(poRow.fy || poRow.tab);
+      const poCode = normCode(poRow.code);
+      const candidates = core ? (cache.grnsByCore.get(core) || []) : [];
+      let hasGrn = false;
+      let grnQtyColX = 0;
+      for (let j = 0; j < candidates.length; j++) {
+        const c = candidates[j];
+        if (poFy && c.gFy && c.gFy !== poFy) continue;
+        hasGrn = true;
+        if (!poCode || c.gCode === poCode) grnQtyColX += c.gQtyX;
+      }
       const poQty = Number(poRow.qty) || 0;
-      // REQUIREMENT 1: Calculate against GRN QTY (Column X: g.qty), NOT GRN Received Qty (g.recdQty)
-      const grnQtyColX = lineGrns.reduce((s, g) => s + (Number(g.qty) || 0), 0);
       const pendingQty = Math.max(0, Number((poQty - grnQtyColX).toFixed(4)));
-      const hasGrn = poGrns.length > 0;
-      const isClosed = isPoMarkedClosed(poRow.poNo, poRow.fy || poRow.tab);
+      const closeKey = getPoCloseKey(poRow.poNo, poRow.fy || poRow.tab);
+      const isClosed = Boolean(closedPosMap[closeKey]);
       const unitRate = Number(poRow.rate) || 0;
-      const pendingValue = Number((pendingQty * unitRate).toFixed(2));
       return {
         ...poRow,
-        corePo: extractCorePoToken(poRow.poNo),
+        corePo: core,
         poQty,
         grnQtyColX,
         pendingQty,
-        pendingValue,
+        pendingValue: Number((pendingQty * unitRate).toFixed(2)),
         hasGrn,
-        poGrns,
-        lineGrns,
         isClosed,
-        closeKey: getPoCloseKey(poRow.poNo, poRow.fy || poRow.tab)
+        closeKey
       };
     }
 
     function getAllPoMasterStatuses() {
-      return (DB.poMaster || []).map(computeSinglePoLineStatus);
+      return ensurePoStatusCache().all;
     }
 
     function getOpenPendingPoLinesForCode(codeNorm) {
       if (!codeNorm) return [];
-      return getAllPoMasterStatuses().filter(r =>
-        normCode(r.code) === codeNorm && r.pendingQty > 0 && !r.isClosed
-      );
+      return ensurePoStatusCache().openPendingByCode.get(codeNorm) || [];
     }
 
     function updatePendingPoBadge() {
       const badge = document.getElementById('pending-po-count-badge');
       if (!badge) return;
-      const openCount = getAllPoMasterStatuses().filter(r => r.pendingQty > 0 && !r.isClosed).length;
-      badge.textContent = String(openCount);
+      badge.textContent = String(ensurePoStatusCache().openPendingCount);
     }
 
     function openPoInLookup(poToken) {
@@ -4295,6 +4367,7 @@
 
     document.getElementById('lookup-subtab-pending').addEventListener('click', () => {
       lookupSubTab = 'pending';
+      pendingVisibleLimit = 100;
       syncLookupSubTabUI();
       renderPendingPoSubTab();
     });
@@ -4367,28 +4440,36 @@
     function renderPendingPoSubTab() {
       const box = document.getElementById('lookup-pending-container');
       if (!box) return;
-      const all = getAllPoMasterStatuses().filter(r => r.pendingQty > 0);
-      const filtered = all.filter(r => {
-        if (!pendingShowClosed && r.isClosed) return false;
-        if (pendingFilterFy !== 'ALL' && normalizeFyKey(r.fy || r.tab) !== pendingFilterFy) return false;
-        if (pendingFilterSource !== 'ALL' && String(r.source || '').toUpperCase() !== pendingFilterSource) return false;
-        if (pendingFilterText) {
-          const q = pendingFilterText.toLowerCase();
-          const hay = `${r.poNo} ${r.vendorName} ${r.code} ${r.desc} ${r.indentNo} ${r.csRefNo}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
+      const all = getAllPoMasterStatuses();
+      const q = pendingFilterText.trim().toLowerCase();
+      const filtered = [];
+      let totalPendingVal = 0;
+      const uniquePosSet = new Set();
 
-      const totalPendingVal = filtered.reduce((s, r) => s + (r.pendingValue || 0), 0);
-      const uniquePos = new Set(filtered.map(r => r.closeKey)).size;
+      for (let i = 0; i < all.length; i++) {
+        const r = all[i];
+        if (r.pendingQty <= 0) continue;
+        if (!pendingShowClosed && r.isClosed) continue;
+        if (pendingFilterFy !== 'ALL' && normalizeFyKey(r.fy || r.tab) !== pendingFilterFy) continue;
+        if (pendingFilterSource !== 'ALL' && String(r.source || '').toUpperCase() !== pendingFilterSource) continue;
+        if (q) {
+          const hay = `${r.poNo} ${r.vendorName} ${r.code} ${r.desc} ${r.indentNo} ${r.csRefNo}`.toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+        filtered.push(r);
+        totalPendingVal += (r.pendingValue || 0);
+        uniquePosSet.add(r.closeKey);
+      }
+
+      const visibleRows = filtered.slice(0, pendingVisibleLimit);
+      const hasMore = filtered.length > visibleRows.length;
 
       box.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-slate-900">Pending Purchase Orders (Yet to Receive)</h2>
-              <p class="text-xs text-slate-500">Showing <strong>${filtered.length}</strong> pending item line(s) across <strong>${uniquePos}</strong> PO(s) &bull; Est. Pending Value: <strong class="text-rose-700">&#8377;${formatNum(totalPendingVal)}</strong></p>
+              <p class="text-xs text-slate-500">Showing <strong>${visibleRows.length}</strong> of <strong>${filtered.length}</strong> pending item line(s) across <strong>${uniquePosSet.size}</strong> PO(s) &bull; Est. Pending Value: <strong class="text-rose-700">&#8377;${formatNum(totalPendingVal)}</strong></p>
             </div>
             <button id="btn-export-pending-po" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
               Download Pending PO Excel (.xlsx)
@@ -4430,7 +4511,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${filtered.length ? filtered.map(r => `
+                ${visibleRows.length ? visibleRows.map(r => `
                   <tr class="hover:bg-slate-50 ${r.isClosed ? 'bg-slate-50/70 opacity-75' : ''}">
                     <td class="py-2.5 px-3 whitespace-nowrap">
                       <button type="button" data-pend-open-po="${escapeHtml(r.corePo || r.poNo)}" class="font-mono-code font-bold text-indigo-700 hover:underline">${escapeHtml(r.poNo)}</button>
@@ -4470,24 +4551,42 @@
               </tbody>
             </table>
           </div>
+          ${hasMore ? `
+            <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-center gap-2">
+              <button id="btn-pending-load-more" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                Load More (+100 rows &bull; ${filtered.length - visibleRows.length} remaining)
+              </button>
+            </div>
+          ` : ''}
         </div>
       `;
 
       const inpF = document.getElementById('inp-pending-filter');
       if (inpF) {
-        inpF.addEventListener('input', (e) => { pendingFilterText = e.target.value; renderPendingPoSubTab(); });
+        inpF.focus();
+        inpF.setSelectionRange(inpF.value.length, inpF.value.length);
+        inpF.addEventListener('input', (e) => {
+          pendingFilterText = e.target.value;
+          pendingVisibleLimit = 100;
+          if (pendingFilterTimer) clearTimeout(pendingFilterTimer);
+          pendingFilterTimer = setTimeout(() => renderPendingPoSubTab(), 200);
+        });
       }
       const selFy = document.getElementById('sel-pending-fy');
       if (selFy) {
-        selFy.addEventListener('change', (e) => { pendingFilterFy = e.target.value; renderPendingPoSubTab(); });
+        selFy.addEventListener('change', (e) => { pendingFilterFy = e.target.value; pendingVisibleLimit = 100; renderPendingPoSubTab(); });
       }
       const selSrc = document.getElementById('sel-pending-source');
       if (selSrc) {
-        selSrc.addEventListener('change', (e) => { pendingFilterSource = e.target.value; renderPendingPoSubTab(); });
+        selSrc.addEventListener('change', (e) => { pendingFilterSource = e.target.value; pendingVisibleLimit = 100; renderPendingPoSubTab(); });
       }
       const chkClosed = document.getElementById('chk-pending-closed');
       if (chkClosed) {
-        chkClosed.addEventListener('change', (e) => { pendingShowClosed = e.target.checked; renderPendingPoSubTab(); });
+        chkClosed.addEventListener('change', (e) => { pendingShowClosed = e.target.checked; pendingVisibleLimit = 100; renderPendingPoSubTab(); });
+      }
+      const btnMore = document.getElementById('btn-pending-load-more');
+      if (btnMore) {
+        btnMore.addEventListener('click', () => { pendingVisibleLimit += 100; renderPendingPoSubTab(); });
       }
 
       box.querySelectorAll('[data-pend-open-po]').forEach(btn => {
@@ -4513,6 +4612,7 @@
             closedBy: (authCreds && authCreds.user) || 'user',
             closedAt: new Date().toISOString()
           };
+          invalidatePoStatusCache();
           updatePendingPoBadge();
           renderPendingPoSubTab();
           if (selectedItemCode) selectMaterial(selectedItemCode);
@@ -4526,6 +4626,7 @@
           const lbl = btn.getAttribute('data-po-label') || key;
           if (!window.confirm(`Reopen PO "${lbl}" in the Pending PO list?`)) return;
           delete closedPosMap[key];
+          invalidatePoStatusCache();
           updatePendingPoBadge();
           renderPendingPoSubTab();
           if (selectedItemCode) selectMaterial(selectedItemCode);

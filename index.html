@@ -4211,6 +4211,7 @@
 
     function invalidatePoStatusCache() {
       _poStatusCache = null;
+      _catalogCodeSet = null;
     }
 
     function detectPoSourceType(sourceOrTabOrPo) {
@@ -4245,24 +4246,62 @@
       };
     }
 
+    function canonicalItemCode(s) {
+      let str = String(s || '')
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/\u00A0/g, ' ')
+        .replace(/[\u2010-\u2015\u2212]/g, '-')
+        .trim()
+        .toUpperCase();
+      if (!str) return '';
+      // Fix common PDF/OCR confusions (O->0, I/L->1) inside hyphen-separated numeric segments (e.g. PIPE&FITTING-O195 -> PIPE&FITTING-0195)
+      str = str.split('-').map((seg, idx) => {
+        const cleaned = seg.trim();
+        if (idx > 0 && /^[0-9OIL]+$/.test(cleaned) && /\d/.test(cleaned)) {
+          return cleaned.replace(/O/g, '0').replace(/[IL]/g, '1');
+        }
+        // Also normalize trailing O/0 in prefix blocks like HDR0 vs HDRO
+        return cleaned.replace(/([A-Z]{2,})O(?=\d|$)/g, '$10');
+      }).join('-');
+      return str.replace(/[-_\s]+/g, '');
+    }
+
+    let _catalogCodeSet = null;
+    function getCatalogCodeSet() {
+      if (_catalogCodeSet) return _catalogCodeSet;
+      const s = new Set();
+      (DB.catalog || []).forEach(c => {
+        const k = normCode(c.code);
+        if (k) s.add(k);
+      });
+      _catalogCodeSet = s;
+      return s;
+    }
+
     function itemCodesMatch(codeA, codeB) {
       const a = normCode(codeA);
       const b = normCode(codeB);
       if (!a || !b) return false;
       if (a === b) return true;
-      const aCompact = a.replace(/[-_\s]/g, '');
-      const bCompact = b.replace(/[-_\s]/g, '');
-      if (aCompact === bCompact) return true;
+      // Never conflate two distinct real item codes that BOTH exist in Material Code Master (e.g. GEN-CONS-000-O269 vs GEN-CONS-000-0269)
+      const catSet = getCatalogCodeSet();
+      if (catSet.has(a) && catSet.has(b)) return false;
+
+      const ca = canonicalItemCode(a);
+      const cb = canonicalItemCode(b);
+      if (ca && cb && ca === cb) return true;
       // Match short numeric PO Master code (e.g. "538") against full catalog/GRN code (e.g. "PIPE&FITTING-0538")
-      const aNumOnly = /^\d+$/.test(a);
-      const bNumOnly = /^\d+$/.test(b);
+      const aNumOnly = /^[0-9O]+$/.test(a) && /\d/.test(a);
+      const bNumOnly = /^[0-9O]+$/.test(b) && /\d/.test(b);
       if (aNumOnly && !bNumOnly) {
-        const m = b.match(/(\d+)$/);
-        if (m && (m[1].replace(/^0+/, '') || '0') === (a.replace(/^0+/, '') || '0')) return true;
+        const aDigits = a.replace(/O/g, '0').replace(/^0+/, '') || '0';
+        const m = cb.match(/(\d+)$/);
+        if (m && (m[1].replace(/^0+/, '') || '0') === aDigits) return true;
       }
       if (bNumOnly && !aNumOnly) {
-        const m = a.match(/(\d+)$/);
-        if (m && (m[1].replace(/^0+/, '') || '0') === (b.replace(/^0+/, '') || '0')) return true;
+        const bDigits = b.replace(/O/g, '0').replace(/^0+/, '') || '0';
+        const m = ca.match(/(\d+)$/);
+        if (m && (m[1].replace(/^0+/, '') || '0') === bDigits) return true;
       }
       return false;
     }
@@ -4425,8 +4464,6 @@
     function getOpenPendingPoLinesForCode(codeNorm) {
       if (!codeNorm) return [];
       const cache = ensurePoStatusCache();
-      const exact = cache.openPendingByCode.get(codeNorm);
-      if (exact && exact.length) return exact;
       const matched = [];
       for (const [k, list] of cache.openPendingByCode.entries()) {
         if (itemCodesMatch(k, codeNorm)) matched.push(...list);
@@ -5278,7 +5315,7 @@
       const rowsHtml = rowGroups.map(({ codeKey, isDescKey, pms, inds, grns }) => {
 
         const pm0 = pms[0] || {};
-        const code = isDescKey ? (pm0.code || '') : codeKey;
+        const code = isDescKey ? (pm0.code || '') : ((grns[0] && grns[0].code) || (inds[0] && inds[0].code) || codeKey);
         const desc = pm0.desc || (inds[0] && inds[0].desc) || (grns[0] && grns[0].desc) || '';
         const uom = pm0.uom || (inds[0] && inds[0].uom) || (grns[0] && grns[0].uom) || '';
         const poQty = pms.reduce((s, r) => s + (Number(r.poQty) || 0), 0);

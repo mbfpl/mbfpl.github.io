@@ -1950,7 +1950,7 @@
               : '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">No GRN</span>';
             const pdfUrl = resolvePoMasterPdfUrl(r);
             return [
-              `<button type="button" data-open-po="${escapeHtml(corePo || r.poNo)}" class="font-mono-code text-indigo-700 hover:underline font-semibold text-left">${escapeHtml(r.poNo)}</button>${pdfUrl ? ` <a href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-indigo-500 hover:underline font-semibold">PDF &nearr;</a>` : ''}${r.poDate ? ` <span class="text-slate-400">(${escapeHtml(r.poDate)})</span>` : ''}`,
+              `<button type="button" data-open-po="${escapeHtml(st.poLookupKey || corePo || r.poNo)}" data-open-po-label="${escapeHtml(r.poNo)}" class="font-mono-code text-indigo-700 hover:underline font-semibold text-left">${escapeHtml(r.poNo)}</button>${pdfUrl ? ` <a href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-indigo-500 hover:underline font-semibold">PDF &nearr;</a>` : ''}${r.poDate ? ` <span class="text-slate-400">(${escapeHtml(r.poDate)})</span>` : ''}`,
               `<span class="truncate max-w-[130px] inline-block align-bottom" title="${escapeHtml(r.vendorName)}">${escapeHtml(r.vendorName || '-')}</span>`,
               `<div>${r.code ? `<button type="button" data-select-code="${escapeHtml(r.code)}" class="font-mono-code text-indigo-700 hover:underline font-semibold">${escapeHtml(r.code)}</button>` : ''} <span class="text-slate-600">${formatNum(r.qty)} ${escapeHtml(r.uom || '')}</span></div>`,
               r.poGrandTotal ? `&#8377;${formatNum(r.poGrandTotal)}` : '-',
@@ -2089,7 +2089,7 @@
         btn.addEventListener('click', () => selectMaterial(btn.getAttribute('data-select-code')));
       });
       grid.querySelectorAll('[data-open-po]').forEach(btn => {
-        btn.addEventListener('click', () => openPoInLookup(btn.getAttribute('data-open-po')));
+        btn.addEventListener('click', () => openPoInLookup(btn.getAttribute('data-open-po'), btn.getAttribute('data-open-po-label')));
       });
     }
 
@@ -4213,31 +4213,102 @@
       _poStatusCache = null;
     }
 
+    function detectPoSourceType(sourceOrTabOrPo) {
+      const s = String(sourceOrTabOrPo || '').trim().toUpperCase();
+      if (!s) return '';
+      if (s.includes('SAP')) return 'sap';
+      if (s.includes('TALLY') || s.startsWith('T-') || s.startsWith('WO-') || /^PO\/\d{2}-\d{2}\//.test(s)) return 'tally';
+      return '';
+    }
+
+    function makePoLookupKey(core, poType, fy) {
+      return `${String(core || '').trim().toUpperCase()}||${String(poType || '').trim().toLowerCase()}||${String(fy || '').trim()}`;
+    }
+
+    function parsePoLookupKey(poKey) {
+      const raw = String(poKey || '').trim();
+      if (raw.includes('||')) {
+        const [c, t, f] = raw.split('||');
+        return {
+          poNorm: (c || '').trim().toUpperCase(),
+          poCore: extractCorePoToken(c || ''),
+          poType: (t || '').trim().toLowerCase(),
+          poFy: (f || '').trim()
+        };
+      }
+      const up = raw.toUpperCase();
+      return {
+        poNorm: up,
+        poCore: extractCorePoToken(up),
+        poType: detectPoSourceType(up),
+        poFy: normalizeFyKey(up)
+      };
+    }
+
+    function itemCodesMatch(codeA, codeB) {
+      const a = normCode(codeA);
+      const b = normCode(codeB);
+      if (!a || !b) return false;
+      if (a === b) return true;
+      const aCompact = a.replace(/[-_\s]/g, '');
+      const bCompact = b.replace(/[-_\s]/g, '');
+      if (aCompact === bCompact) return true;
+      // Match short numeric PO Master code (e.g. "538") against full catalog/GRN code (e.g. "PIPE&FITTING-0538")
+      const aNumOnly = /^\d+$/.test(a);
+      const bNumOnly = /^\d+$/.test(b);
+      if (aNumOnly && !bNumOnly) {
+        const m = b.match(/(\d+)$/);
+        if (m && (m[1].replace(/^0+/, '') || '0') === (a.replace(/^0+/, '') || '0')) return true;
+      }
+      if (bNumOnly && !aNumOnly) {
+        const m = a.match(/(\d+)$/);
+        if (m && (m[1].replace(/^0+/, '') || '0') === (b.replace(/^0+/, '') || '0')) return true;
+      }
+      return false;
+    }
+
     function ensurePoStatusCache() {
       if (_poStatusCache) return _poStatusCache;
 
-      // 1. Single O(M) pass over DB.grns -> index by core PO token
-      const grnsByCore = new Map();
+      // 1. Single O(M) pass over DB.grns -> index Tally POs and SAP POs SEPARATELY
+      const tallyGrnsByCore = new Map();
+      const sapGrnsByCore = new Map();
       const grns = DB.grns || [];
       for (let i = 0; i < grns.length; i++) {
         const g = grns[i];
         const gFy = inferFyBucket(g.fy, g.date);
         const gCode = normCode(g.code);
         const gQtyX = Number(g.qty) || 0;
-        const toks = [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)];
-        if (!toks.length) continue;
-        const seenCores = new Set();
-        for (let t = 0; t < toks.length; t++) {
-          const core = extractCorePoToken(toks[t]);
-          if (!core || seenCores.has(core)) continue;
-          seenCores.add(core);
-          let arr = grnsByCore.get(core);
-          if (!arr) { arr = []; grnsByCore.set(core, arr); }
-          arr.push({ g, gFy, gCode, gQtyX });
+        const entry = { g, gFy, gCode, gQtyX };
+
+        const tToks = extractTokens(g.tallyPo, true);
+        if (tToks.length) {
+          const seenT = new Set();
+          for (let t = 0; t < tToks.length; t++) {
+            const core = extractCorePoToken(tToks[t]);
+            if (!core || seenT.has(core)) continue;
+            seenT.add(core);
+            let arr = tallyGrnsByCore.get(core);
+            if (!arr) { arr = []; tallyGrnsByCore.set(core, arr); }
+            arr.push(entry);
+          }
+        }
+
+        const sToks = extractTokens(g.sapPo, true);
+        if (sToks.length) {
+          const seenS = new Set();
+          for (let t = 0; t < sToks.length; t++) {
+            const core = extractCorePoToken(sToks[t]);
+            if (!core || seenS.has(core)) continue;
+            seenS.add(core);
+            let arr = sapGrnsByCore.get(core);
+            if (!arr) { arr = []; sapGrnsByCore.set(core, arr); }
+            arr.push(entry);
+          }
         }
       }
 
-      // 2. Single O(N) pass over DB.poMaster using O(1) Map lookups
+      // 2. Single O(N) pass over DB.poMaster using strict Tally/SAP + FY + item-code matching
       const all = [];
       const openPendingByCode = new Map();
       let openPendingCount = 0;
@@ -4247,16 +4318,24 @@
         const poRow = poRows[i];
         const core = extractCorePoToken(poRow.poNo);
         const poFy = normalizeFyKey(poRow.fy || poRow.tab);
+        const poType = detectPoSourceType(poRow.source || poRow.tab || poRow.poNo);
         const poCode = normCode(poRow.code);
-        const candidates = core ? (grnsByCore.get(core) || []) : [];
+
+        let candidates = [];
+        if (core) {
+          if (poType === 'sap') candidates = sapGrnsByCore.get(core) || [];
+          else if (poType === 'tally') candidates = tallyGrnsByCore.get(core) || [];
+          else candidates = [...(tallyGrnsByCore.get(core) || []), ...(sapGrnsByCore.get(core) || [])];
+        }
 
         let hasGrn = false;
         let grnQtyColX = 0;
         for (let j = 0; j < candidates.length; j++) {
           const c = candidates[j];
-          if (poFy && c.gFy && c.gFy !== poFy) continue;
+          // For Tally POs, strictly require same FY (Tally PO numbers reset/overlap across FYs)
+          if (poType !== 'sap' && poFy && c.gFy && c.gFy !== poFy) continue;
           hasGrn = true;
-          if (!poCode || c.gCode === poCode) {
+          if (!poCode || itemCodesMatch(poCode, c.gCode)) {
             grnQtyColX += c.gQtyX;
           }
         }
@@ -4271,6 +4350,9 @@
         const st = {
           ...poRow,
           corePo: core,
+          poType,
+          poFy,
+          poLookupKey: makePoLookupKey(core, poType, poType === 'sap' ? '' : poFy),
           poQty,
           grnQtyColX,
           pendingQty,
@@ -4281,7 +4363,7 @@
         };
         all.push(st);
 
-        if (pendingQty > 0 && !isClosed) {
+        if (!isClosed && pendingQty > 0) {
           openPendingCount++;
           if (poCode) {
             let list = openPendingByCode.get(poCode);
@@ -4291,7 +4373,7 @@
         }
       }
 
-      _poStatusCache = { all, openPendingByCode, openPendingCount, grnsByCore };
+      _poStatusCache = { all, tallyGrnsByCore, sapGrnsByCore, openPendingByCode, openPendingCount };
       return _poStatusCache;
     }
 
@@ -4299,15 +4381,21 @@
       const cache = ensurePoStatusCache();
       const core = extractCorePoToken(poRow.poNo);
       const poFy = normalizeFyKey(poRow.fy || poRow.tab);
+      const poType = detectPoSourceType(poRow.source || poRow.tab || poRow.poNo);
       const poCode = normCode(poRow.code);
-      const candidates = core ? (cache.grnsByCore.get(core) || []) : [];
+      let candidates = [];
+      if (core) {
+        if (poType === 'sap') candidates = cache.sapGrnsByCore.get(core) || [];
+        else if (poType === 'tally') candidates = cache.tallyGrnsByCore.get(core) || [];
+        else candidates = [...(cache.tallyGrnsByCore.get(core) || []), ...(cache.sapGrnsByCore.get(core) || [])];
+      }
       let hasGrn = false;
       let grnQtyColX = 0;
       for (let j = 0; j < candidates.length; j++) {
         const c = candidates[j];
-        if (poFy && c.gFy && c.gFy !== poFy) continue;
+        if (poType !== 'sap' && poFy && c.gFy && c.gFy !== poFy) continue;
         hasGrn = true;
-        if (!poCode || c.gCode === poCode) grnQtyColX += c.gQtyX;
+        if (!poCode || itemCodesMatch(poCode, c.gCode)) grnQtyColX += c.gQtyX;
       }
       const poQty = Number(poRow.qty) || 0;
       const pendingQty = Math.max(0, Number((poQty - grnQtyColX).toFixed(4)));
@@ -4317,6 +4405,9 @@
       return {
         ...poRow,
         corePo: core,
+        poType,
+        poFy,
+        poLookupKey: makePoLookupKey(core, poType, poType === 'sap' ? '' : poFy),
         poQty,
         grnQtyColX,
         pendingQty,
@@ -4333,7 +4424,14 @@
 
     function getOpenPendingPoLinesForCode(codeNorm) {
       if (!codeNorm) return [];
-      return ensurePoStatusCache().openPendingByCode.get(codeNorm) || [];
+      const cache = ensurePoStatusCache();
+      const exact = cache.openPendingByCode.get(codeNorm);
+      if (exact && exact.length) return exact;
+      const matched = [];
+      for (const [k, list] of cache.openPendingByCode.entries()) {
+        if (itemCodesMatch(k, codeNorm)) matched.push(...list);
+      }
+      return matched;
     }
 
     function updatePendingPoBadge() {
@@ -4342,14 +4440,15 @@
       badge.textContent = String(ensurePoStatusCache().openPendingCount);
     }
 
-    function openPoInLookup(poToken) {
+    function openPoInLookup(poToken, displayLabel) {
       if (!canAccessLookup()) return;
       switchPage('lookup');
       lookupSubTab = 'search';
       syncLookupSubTabUI();
       lookupSelectedPo = String(poToken || '').trim();
       lookupMode = 'po';
-      inpLookupPo.value = lookupSelectedPo;
+      const parsed = parsePoLookupKey(lookupSelectedPo);
+      inpLookupPo.value = displayLabel || parsed.poCore || lookupSelectedPo;
       clrLookupPo.classList.remove('hidden');
       ddLookupPo.classList.add('hidden');
       renderLookupView();
@@ -4428,7 +4527,7 @@
                   <tr class="hover:bg-slate-50">
                     <td class="py-2 px-3 font-mono-code font-semibold">
                       ${canAccessLookup()
-                        ? `<button type="button" data-ytr-open-po="${escapeHtml(r.corePo || r.poNo)}" class="text-indigo-700 hover:underline">${escapeHtml(r.poNo)}</button>`
+                        ? `<button type="button" data-ytr-open-po="${escapeHtml(r.poLookupKey || r.corePo || r.poNo)}" data-ytr-open-po-label="${escapeHtml(r.poNo)}" class="text-indigo-700 hover:underline">${escapeHtml(r.poNo)}</button>`
                         : escapeHtml(r.poNo)}
                     </td>
                     <td class="py-2 px-3 whitespace-nowrap">${escapeHtml(r.poDate || '-')}</td>
@@ -4448,7 +4547,7 @@
         body.querySelectorAll('[data-ytr-open-po]').forEach(b => {
           b.addEventListener('click', () => {
             ytrModal.classList.add('hidden');
-            openPoInLookup(b.getAttribute('data-ytr-open-po'));
+            openPoInLookup(b.getAttribute('data-ytr-open-po'), b.getAttribute('data-ytr-open-po-label'));
           });
         });
       }
@@ -4532,7 +4631,7 @@
                 ${visibleRows.length ? visibleRows.map(r => `
                   <tr class="hover:bg-slate-50 ${r.isClosed ? 'bg-slate-50/70 opacity-75' : ''}">
                     <td class="py-2.5 px-3 whitespace-nowrap">
-                      <button type="button" data-pend-open-po="${escapeHtml(r.corePo || r.poNo)}" class="font-mono-code font-bold text-indigo-700 hover:underline">${escapeHtml(r.poNo)}</button>
+                      <button type="button" data-pend-open-po="${escapeHtml(r.poLookupKey || r.corePo || r.poNo)}" data-pend-open-po-label="${escapeHtml(r.poNo)}" class="font-mono-code font-bold text-indigo-700 hover:underline">${escapeHtml(r.poNo)}</button>
                       ${(() => { const u = resolvePoMasterPdfUrl(r); return u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="ml-1 text-[10px] text-indigo-500 hover:underline">PDF &nearr;</a>` : ''; })()}
                       <div class="text-[11px] text-slate-400">${escapeHtml(r.poDate || '-')}</div>
                     </td>
@@ -4608,7 +4707,7 @@
       }
 
       box.querySelectorAll('[data-pend-open-po]').forEach(btn => {
-        btn.addEventListener('click', () => openPoInLookup(btn.getAttribute('data-pend-open-po')));
+        btn.addEventListener('click', () => openPoInLookup(btn.getAttribute('data-pend-open-po'), btn.getAttribute('data-pend-open-po-label')));
       });
       box.querySelectorAll('[data-jump-item]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -4687,48 +4786,93 @@
       }
     }
 
-    // --- PO Autocomplete (Includes ALL PO Master POs, even those without GRNs!) ---
+    // --- PO Autocomplete (Uniquely keyed by PO Core + Source Type + FY so same-number POs never mix vendors) ---
     function getPoIndex() {
       const map = new Map();
+      const formatFyShort = (fy) => fy === '2627' ? '26-27' : (fy === '2526' ? '25-26' : (fy === '2425' ? '24-25' : ''));
+
       (DB.poMaster || []).forEach(pm => {
         if (!matchesFyFilter(pm.fy || pm.tab, pm.poDate)) return;
         const clean = extractCorePoToken(pm.poNo);
         if (!clean) return;
-        if (!map.has(clean)) {
-          map.set(clean, {
+        const poType = detectPoSourceType(pm.source || pm.tab || pm.poNo) || 'tally';
+        const fy = normalizeFyKey(pm.fy || pm.tab);
+        const key = makePoLookupKey(clean, poType, poType === 'sap' ? '' : fy);
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
             po: pm.poNo,
             clean,
+            poType,
+            fy,
+            fyLabel: formatFyShort(fy),
             indCount: 0,
             grnCount: 0,
             poMasterCount: 0,
             vendors: new Set(),
-            fy: normalizeFyKey(pm.fy || pm.tab)
+            hasPoMasterVendor: false
           });
         }
-        const entry = map.get(clean);
+        const entry = map.get(key);
         entry.po = pm.poNo;
         entry.poMasterCount++;
-        if (pm.vendorName) entry.vendors.add(pm.vendorName);
+        if (pm.vendorName) {
+          entry.vendors.add(pm.vendorName);
+          entry.hasPoMasterVendor = true;
+        }
       });
-      DB.indents.forEach(ind => {
-        if (!matchesFyFilter(ind.tab, ind.date)) return;
-        extractTokens(ind.poNo, false).forEach(tok => {
-          const clean = tok.replace(/^T-/, '');
-          if (!clean || !/\d/.test(clean)) return;
-          if (!map.has(clean)) map.set(clean, { po: tok, clean, indCount: 0, grnCount: 0, poMasterCount: 0, vendors: new Set(), fy: inferFyBucket(ind.tab, ind.date) });
-          map.get(clean).indCount++;
-        });
-      });
+
       DB.grns.forEach(g => {
         if (!matchesFyFilter(g.fy, g.date)) return;
-        [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)].forEach(clean => {
+        const gFy = inferFyBucket(g.fy, g.date);
+        extractTokens(g.tallyPo, true).forEach(tok => {
+          const clean = extractCorePoToken(tok);
           if (!clean || !/\d/.test(clean)) return;
-          if (!map.has(clean)) map.set(clean, { po: clean, clean, indCount: 0, grnCount: 0, poMasterCount: 0, vendors: new Set(), fy: inferFyBucket(g.fy, g.date) });
-          const entry = map.get(clean);
+          const key = makePoLookupKey(clean, 'tally', gFy);
+          if (!map.has(key)) {
+            map.set(key, {
+              key, po: `T-${clean}`, clean, poType: 'tally', fy: gFy, fyLabel: formatFyShort(gFy),
+              indCount: 0, grnCount: 0, poMasterCount: 0, vendors: new Set(), hasPoMasterVendor: false
+            });
+          }
+          const entry = map.get(key);
           entry.grnCount++;
-          if (g.vendor) entry.vendors.add(g.vendor);
+          if (!entry.hasPoMasterVendor && g.vendor) entry.vendors.add(g.vendor);
+        });
+        extractTokens(g.sapPo, true).forEach(tok => {
+          const clean = extractCorePoToken(tok);
+          if (!clean || !/\d/.test(clean)) return;
+          const key = makePoLookupKey(clean, 'sap', '');
+          if (!map.has(key)) {
+            map.set(key, {
+              key, po: `SAP-${clean}`, clean, poType: 'sap', fy: gFy, fyLabel: formatFyShort(gFy),
+              indCount: 0, grnCount: 0, poMasterCount: 0, vendors: new Set(), hasPoMasterVendor: false
+            });
+          }
+          const entry = map.get(key);
+          entry.grnCount++;
+          if (!entry.hasPoMasterVendor && g.vendor) entry.vendors.add(g.vendor);
         });
       });
+
+      DB.indents.forEach(ind => {
+        if (!matchesFyFilter(ind.tab, ind.date)) return;
+        const indFy = inferFyBucket(ind.tab, ind.date);
+        extractTokens(ind.poNo, false).forEach(tok => {
+          const poType = detectPoSourceType(tok) || 'tally';
+          const clean = extractCorePoToken(tok);
+          if (!clean || !/\d/.test(clean)) return;
+          const key = makePoLookupKey(clean, poType, poType === 'sap' ? '' : indFy);
+          if (!map.has(key)) {
+            map.set(key, {
+              key, po: tok, clean, poType, fy: indFy, fyLabel: formatFyShort(indFy),
+              indCount: 0, grnCount: 0, poMasterCount: 0, vendors: new Set(), hasPoMasterVendor: false
+            });
+          }
+          map.get(key).indCount++;
+        });
+      });
+
       return Array.from(map.values());
     }
 
@@ -4738,12 +4882,23 @@
       ddLookupGrn.classList.add('hidden');
       ddLookupVendor.classList.add('hidden');
       if (!q) { ddLookupPo.classList.add('hidden'); return; }
-      const matches = getPoIndex().filter(x => x.po.toLowerCase().includes(q) || x.clean.toLowerCase().includes(q)).slice(0, 25);
-      ddLookupPo.innerHTML = matches.length ? matches.map(x => `
-        <button type="button" data-pick-po="${escapeHtml(x.clean)}" class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
+      const matches = getPoIndex().filter(x =>
+        x.po.toLowerCase().includes(q) ||
+        x.clean.toLowerCase().includes(q) ||
+        [...x.vendors].some(v => v.toLowerCase().includes(q))
+      ).slice(0, 25);
+      ddLookupPo.innerHTML = matches.length ? matches.map(x => {
+        const tag = x.poType === 'sap'
+          ? 'SAP'
+          : `Tally${x.fyLabel ? ' ' + x.fyLabel : ''}`;
+        return `
+        <button type="button" data-pick-po="${escapeHtml(x.key)}" data-pick-po-label="${escapeHtml(x.po)}" class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
           <div>
-            <div class="font-mono-code font-bold text-indigo-700">${highlightText(x.po, inpLookupPo.value)}</div>
-            <div class="text-[11px] text-slate-500 truncate max-w-[200px]">${escapeHtml([...x.vendors].slice(0, 2).join(', ') || 'Indent PO')}</div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono-code font-bold text-indigo-700">${highlightText(x.po, inpLookupPo.value)}</span>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">${escapeHtml(tag)}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 truncate max-w-[210px]">${escapeHtml([...x.vendors].slice(0, 1).join(', ') || 'Indent PO')}</div>
           </div>
           <div class="text-right text-[10px] shrink-0">
             <div>${x.grnCount > 0
@@ -4751,8 +4906,8 @@
               : '<span class="px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold border border-rose-200">No GRN</span>'}</div>
             <div class="text-slate-400 mt-0.5">${x.poMasterCount ? x.poMasterCount + ' PO line(s) • ' : ''}${x.grnCount} GRN(s)</div>
           </div>
-        </button>
-      `).join('') : `<div class="p-3 text-xs text-slate-500">No PO matching "${escapeHtml(inpLookupPo.value)}".</div>`;
+        </button>`;
+      }).join('') : `<div class="p-3 text-xs text-slate-500">No PO matching "${escapeHtml(inpLookupPo.value)}".</div>`;
       ddLookupPo.classList.remove('hidden');
     });
 
@@ -4761,7 +4916,7 @@
       if (!btn) return;
       lookupSelectedPo = btn.getAttribute('data-pick-po');
       lookupMode = 'po';
-      inpLookupPo.value = lookupSelectedPo;
+      inpLookupPo.value = btn.getAttribute('data-pick-po-label') || lookupSelectedPo;
       clrLookupPo.classList.remove('hidden');
       ddLookupPo.classList.add('hidden');
       renderLookupView();
@@ -4977,42 +5132,67 @@
     }
 
     function renderPoLookupHtml(poKey) {
-      const poNorm = String(poKey || '').trim().toUpperCase();
-      const poCore = extractCorePoToken(poNorm);
+      const { poNorm, poCore, poType, poFy } = parsePoLookupKey(poKey);
 
       const matchedPoMaster = (DB.poMaster || [])
         .filter(pm => {
           if (!matchesFyFilter(pm.fy || pm.tab, pm.poDate)) return false;
           const pmFull = String(pm.poNo || '').trim().toUpperCase();
           const pmCore = extractCorePoToken(pmFull);
-          return pmFull === poNorm || pmCore === poCore || pmCore === poNorm;
+          if (!(pmFull === poNorm || pmCore === poCore || pmCore === poNorm)) return false;
+          const pmType = detectPoSourceType(pm.source || pm.tab || pm.poNo);
+          const pmFy = normalizeFyKey(pm.fy || pm.tab);
+          if (poType && pmType && pmType !== poType) return false;
+          if (poType !== 'sap' && poFy && pmFy && pmFy !== poFy) return false;
+          return true;
         })
         .map(computeSinglePoLineStatus);
 
-      const matchedIndents = DB.indents.filter(ind =>
-        matchesFyFilter(ind.tab, ind.date) &&
-        extractTokens(ind.poNo, true).some(t => t === poNorm || t === poCore || extractCorePoToken(t) === poCore)
-      );
-      const matchedGrns = DB.grns.filter(g =>
-        matchesFyFilter(g.fy, g.date) &&
-        [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)].some(t => t === poNorm || t === poCore || extractCorePoToken(t) === poCore)
-      );
-
       const pmHead = matchedPoMaster[0] || null;
+      const effType = poType || (pmHead ? pmHead.poType : '');
+      const effFy = (effType === 'sap') ? '' : (poFy || (pmHead ? pmHead.poFy : ''));
+
+      const matchedIndents = DB.indents.filter(ind => {
+        if (!matchesFyFilter(ind.tab, ind.date)) return false;
+        const indFy = inferFyBucket(ind.tab, ind.date);
+        if (effFy && indFy && indFy !== effFy) return false;
+        return extractTokens(ind.poNo, false).some(t => {
+          const tType = detectPoSourceType(t);
+          if (effType && tType && tType !== effType) return false;
+          const tc = extractCorePoToken(t);
+          return tc === poCore || tc === poNorm;
+        });
+      });
+
+      const matchedGrns = DB.grns.filter(g => {
+        if (!matchesFyFilter(g.fy, g.date)) return false;
+        const gFy = inferFyBucket(g.fy, g.date);
+        if (effType === 'sap') {
+          return extractTokens(g.sapPo, true).some(t => extractCorePoToken(t) === poCore || t === poNorm);
+        }
+        if (effType === 'tally') {
+          if (effFy && gFy && gFy !== effFy) return false;
+          return extractTokens(g.tallyPo, true).some(t => extractCorePoToken(t) === poCore || t === poNorm);
+        }
+        if (effFy && gFy && gFy !== effFy) return false;
+        return [...extractTokens(g.tallyPo, true), ...extractTokens(g.sapPo, true)].some(t => extractCorePoToken(t) === poCore || t === poNorm);
+      });
+
       const sampleFy = pmHead
         ? (normalizeFyKey(pmHead.fy || pmHead.tab) || '2627')
-        : (matchedGrns[0] ? inferFyBucket(matchedGrns[0].fy, matchedGrns[0].date) : (matchedIndents[0] ? inferFyBucket(matchedIndents[0].tab, matchedIndents[0].date) : '2627'));
+        : (effFy || (matchedGrns[0] ? inferFyBucket(matchedGrns[0].fy, matchedGrns[0].date) : (matchedIndents[0] ? inferFyBucket(matchedIndents[0].tab, matchedIndents[0].date) : '2627')));
 
-      const displayPoNo = pmHead ? pmHead.poNo : poNorm;
-      const resolvedPoPdfUrl = (pmHead ? resolvePoMasterPdfUrl(pmHead) : '') || getPoPdfUrl(poCore || poNorm, sampleFy, pmHead && pmHead.source) || '';
+      const displayPoNo = pmHead ? pmHead.poNo : (effType === 'sap' ? `SAP-${poCore}` : (effType === 'tally' ? `T-${poCore}` : poNorm));
+      const resolvedPoPdfUrl = (pmHead ? resolvePoMasterPdfUrl(pmHead) : '') || getPoPdfUrl(poCore || poNorm, sampleFy, (pmHead && pmHead.source) || effType) || '';
       const poLinkHtml = resolvedPoPdfUrl
         ? `<a href="${escapeHtml(resolvedPoPdfUrl)}" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">${escapeHtml(displayPoNo)} &nearr;</a>`
-        : renderPoLinksHtml(poCore || poNorm, sampleFy, pmHead && pmHead.source);
+        : renderPoLinksHtml(poCore || poNorm, sampleFy, (pmHead && pmHead.source) || effType);
 
-      const vendors = [...new Set([
-        ...matchedPoMaster.map(p => p.vendorName),
-        ...matchedGrns.map(g => g.vendor)
-      ].filter(Boolean))];
+      // A PO has ONE vendor: prefer PO Master vendor when present; only fall back to GRN vendors if PO is not in PO Master
+      const pmVendors = [...new Set(matchedPoMaster.map(p => p.vendorName).filter(Boolean))];
+      const vendors = pmVendors.length
+        ? pmVendors
+        : [...new Set(matchedGrns.map(g => g.vendor).filter(Boolean))];
 
       const totalPoQty = matchedPoMaster.reduce((s, r) => s + (Number(r.poQty) || 0), 0);
       const totalIndQty = matchedIndents.reduce((s, r) => s + (Number(r.qty) || 0), 0);
@@ -5052,19 +5232,50 @@
         </div>
       ` : '';
 
-      const codes = [...new Set([
-        ...matchedPoMaster.map(r => normCode(r.code) || ('DESC:' + r.desc)),
-        ...matchedIndents.map(r => normCode(r.code)),
-        ...matchedGrns.map(r => normCode(r.code))
-      ])];
+      const rowGroups = [];
+      const usedIndIdx = new Set();
+      const usedGrnIdx = new Set();
 
-      const rowsHtml = codes.map(codeKey => {
-        const isDescKey = codeKey.startsWith('DESC:');
-        const pms = isDescKey
-          ? matchedPoMaster.filter(r => ('DESC:' + r.desc) === codeKey)
-          : matchedPoMaster.filter(r => normCode(r.code) === codeKey);
-        const inds = isDescKey ? [] : matchedIndents.filter(r => normCode(r.code) === codeKey);
-        const grns = isDescKey ? [] : matchedGrns.filter(r => normCode(r.code) === codeKey);
+      // Group PO Master lines first and fold matching Indents & GRNs into each PO line
+      const pmGrouped = new Map();
+      matchedPoMaster.forEach(r => {
+        const k = normCode(r.code) || ('DESC:' + r.desc);
+        if (!pmGrouped.has(k)) pmGrouped.set(k, []);
+        pmGrouped.get(k).push(r);
+      });
+      pmGrouped.forEach((pms, k) => {
+        const isDescKey = k.startsWith('DESC:');
+        const inds = [];
+        const grns = [];
+        if (!isDescKey) {
+          matchedIndents.forEach((ind, idx) => {
+            if (!usedIndIdx.has(idx) && itemCodesMatch(k, ind.code)) {
+              usedIndIdx.add(idx);
+              inds.push(ind);
+            }
+          });
+          matchedGrns.forEach((g, idx) => {
+            if (!usedGrnIdx.has(idx) && itemCodesMatch(k, g.code)) {
+              usedGrnIdx.add(idx);
+              grns.push(g);
+            }
+          });
+        }
+        rowGroups.push({ codeKey: k, isDescKey, pms, inds, grns });
+      });
+
+      // Add any remaining Indents/GRNs not present in PO Master
+      const extraCodes = [...new Set([
+        ...matchedIndents.filter((_, idx) => !usedIndIdx.has(idx)).map(r => normCode(r.code)),
+        ...matchedGrns.filter((_, idx) => !usedGrnIdx.has(idx)).map(r => normCode(r.code))
+      ].filter(Boolean))];
+      extraCodes.forEach(ck => {
+        const inds = matchedIndents.filter((r, idx) => !usedIndIdx.has(idx) && normCode(r.code) === ck);
+        const grns = matchedGrns.filter((r, idx) => !usedGrnIdx.has(idx) && normCode(r.code) === ck);
+        rowGroups.push({ codeKey: ck, isDescKey: false, pms: [], inds, grns });
+      });
+
+      const rowsHtml = rowGroups.map(({ codeKey, isDescKey, pms, inds, grns }) => {
 
         const pm0 = pms[0] || {};
         const code = isDescKey ? (pm0.code || '') : codeKey;

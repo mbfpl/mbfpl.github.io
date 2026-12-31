@@ -4254,16 +4254,16 @@
         .trim()
         .toUpperCase();
       if (!str) return '';
-      // Fix common PDF/OCR confusions (O->0, I/L->1) inside hyphen-separated numeric segments (e.g. PIPE&FITTING-O195 -> PIPE&FITTING-0195)
+      // Fix PDF/OCR confusions (O->0, I/L->1) in numeric segments AND adjacent to digits
       str = str.split('-').map((seg, idx) => {
         const cleaned = seg.trim();
         if (idx > 0 && /^[0-9OIL]+$/.test(cleaned) && /\d/.test(cleaned)) {
           return cleaned.replace(/O/g, '0').replace(/[IL]/g, '1');
         }
-        // Also normalize trailing O/0 in prefix blocks like HDR0 vs HDRO
         return cleaned.replace(/([A-Z]{2,})O(?=\d|$)/g, '$10');
       }).join('-');
-      return str.replace(/[-_\s]+/g, '');
+      str = str.replace(/O(?=\d)/g, '0').replace(/(?<=\d)O/g, '0');
+      return str.replace(/[^A-Z0-9]/g, '');
     }
 
     let _catalogCodeSet = null;
@@ -4278,14 +4278,16 @@
       return s;
     }
 
-    function itemCodesMatch(codeA, codeB) {
+    function itemCodesMatch(codeA, codeB, allowSamePoOverride = false) {
       const a = normCode(codeA);
       const b = normCode(codeB);
       if (!a || !b) return false;
       if (a === b) return true;
-      // Never conflate two distinct real item codes that BOTH exist in Material Code Master (e.g. GEN-CONS-000-O269 vs GEN-CONS-000-0269)
-      const catSet = getCatalogCodeSet();
-      if (catSet.has(a) && catSet.has(b)) return false;
+      // Across different POs (e.g. Material Detail Yet to Receive), never conflate two distinct real catalog items
+      if (!allowSamePoOverride) {
+        const catSet = getCatalogCodeSet();
+        if (catSet.has(a) && catSet.has(b)) return false;
+      }
 
       const ca = canonicalItemCode(a);
       const cb = canonicalItemCode(b);
@@ -4369,13 +4371,23 @@
 
         let hasGrn = false;
         let grnQtyColX = 0;
+        let exactMatched = false;
         for (let j = 0; j < candidates.length; j++) {
           const c = candidates[j];
-          // For Tally POs, strictly require same FY (Tally PO numbers reset/overlap across FYs)
           if (poType !== 'sap' && poFy && c.gFy && c.gFy !== poFy) continue;
           hasGrn = true;
-          if (!poCode || itemCodesMatch(poCode, c.gCode)) {
+          if (!poCode || c.gCode === poCode) {
             grnQtyColX += c.gQtyX;
+            exactMatched = true;
+          }
+        }
+        if (poCode && !exactMatched && hasGrn) {
+          for (let j = 0; j < candidates.length; j++) {
+            const c = candidates[j];
+            if (poType !== 'sap' && poFy && c.gFy && c.gFy !== poFy) continue;
+            if (itemCodesMatch(poCode, c.gCode, true)) {
+              grnQtyColX += c.gQtyX;
+            }
           }
         }
 
@@ -4430,11 +4442,22 @@
       }
       let hasGrn = false;
       let grnQtyColX = 0;
+      let exactMatched = false;
       for (let j = 0; j < candidates.length; j++) {
         const c = candidates[j];
         if (poType !== 'sap' && poFy && c.gFy && c.gFy !== poFy) continue;
         hasGrn = true;
-        if (!poCode || itemCodesMatch(poCode, c.gCode)) grnQtyColX += c.gQtyX;
+        if (!poCode || c.gCode === poCode) {
+          grnQtyColX += c.gQtyX;
+          exactMatched = true;
+        }
+      }
+      if (poCode && !exactMatched && hasGrn) {
+        for (let j = 0; j < candidates.length; j++) {
+          const c = candidates[j];
+          if (poType !== 'sap' && poFy && c.gFy && c.gFy !== poFy) continue;
+          if (itemCodesMatch(poCode, c.gCode, true)) grnQtyColX += c.gQtyX;
+        }
       }
       const poQty = Number(poRow.qty) || 0;
       const pendingQty = Math.max(0, Number((poQty - grnQtyColX).toFixed(4)));
@@ -5280,25 +5303,43 @@
         if (!pmGrouped.has(k)) pmGrouped.set(k, []);
         pmGrouped.get(k).push(r);
       });
+      // Pass 1: Exact item-code match first so distinct real catalog items never steal each other's GRNs
       pmGrouped.forEach((pms, k) => {
         const isDescKey = k.startsWith('DESC:');
         const inds = [];
         const grns = [];
         if (!isDescKey) {
           matchedIndents.forEach((ind, idx) => {
-            if (!usedIndIdx.has(idx) && itemCodesMatch(k, ind.code)) {
+            if (!usedIndIdx.has(idx) && normCode(ind.code) === k) {
               usedIndIdx.add(idx);
               inds.push(ind);
             }
           });
           matchedGrns.forEach((g, idx) => {
-            if (!usedGrnIdx.has(idx) && itemCodesMatch(k, g.code)) {
+            if (!usedGrnIdx.has(idx) && normCode(g.code) === k) {
               usedGrnIdx.add(idx);
               grns.push(g);
             }
           });
         }
         rowGroups.push({ codeKey: k, isDescKey, pms, inds, grns });
+      });
+
+      // Pass 2: Same-PO OCR/O-vs-0 & short-code fallback for any remaining unmatched GRNs/Indents on this exact PO
+      rowGroups.forEach(grp => {
+        if (grp.isDescKey) return;
+        matchedIndents.forEach((ind, idx) => {
+          if (!usedIndIdx.has(idx) && itemCodesMatch(grp.codeKey, ind.code, true)) {
+            usedIndIdx.add(idx);
+            grp.inds.push(ind);
+          }
+        });
+        matchedGrns.forEach((g, idx) => {
+          if (!usedGrnIdx.has(idx) && itemCodesMatch(grp.codeKey, g.code, true)) {
+            usedGrnIdx.add(idx);
+            grp.grns.push(g);
+          }
+        });
       });
 
       // Add any remaining Indents/GRNs not present in PO Master
